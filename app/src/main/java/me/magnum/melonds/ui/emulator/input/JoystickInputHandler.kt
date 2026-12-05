@@ -5,6 +5,8 @@ import android.view.View
 import me.magnum.melonds.common.vibration.TouchVibrator
 import me.magnum.melonds.domain.model.Input
 import me.magnum.melonds.ui.emulator.input.view.VirtualJoystickView
+import kotlin.math.abs
+import kotlin.math.hypot
 
 /**
  * Semidynamic touch joystick.
@@ -63,13 +65,23 @@ class JoystickInputHandler(
         val radius = joystickView.movementRadius.coerceAtLeast(1f)
         val normalizedX = (displacement.first / radius).coerceIn(-1f, 1f)
         val normalizedY = (displacement.second / radius).coerceIn(-1f, 1f)
-        val threshold = 0.35f
-
+        val deadzone = 0.22f
+        val diagonalRatio = 2.4142f
         val nextInputs = linkedSetOf<Input>()
-        if (normalizedX <= -threshold) nextInputs.add(Input.LEFT)
-        if (normalizedX >= threshold) nextInputs.add(Input.RIGHT)
-        if (normalizedY <= -threshold) nextInputs.add(Input.UP)
-        if (normalizedY >= threshold) nextInputs.add(Input.DOWN)
+
+        if (hypot(normalizedX.toDouble(), normalizedY.toDouble()) >= deadzone) {
+            val absoluteX = abs(normalizedX)
+            val absoluteY = abs(normalizedY)
+
+            if (absoluteX > absoluteY * diagonalRatio) {
+                nextInputs.add(if (normalizedX < 0f) Input.LEFT else Input.RIGHT)
+            } else if (absoluteY > absoluteX * diagonalRatio) {
+                nextInputs.add(if (normalizedY < 0f) Input.UP else Input.DOWN)
+            } else {
+                if (normalizedX < 0f) nextInputs.add(Input.LEFT) else nextInputs.add(Input.RIGHT)
+                if (normalizedY < 0f) nextInputs.add(Input.UP) else nextInputs.add(Input.DOWN)
+            }
+        }
 
         val released = pressedInputs.filterNot { it in nextInputs }
         val pressed = nextInputs.filterNot { it in pressedInputs }
