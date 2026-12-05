@@ -612,14 +612,21 @@ class EmulatorViewModel @Inject constructor(
 
     private fun startObservingRuntimeInputLayoutConfiguration() {
         sessionCoroutineScope.launch {
+            val inputPreferences = combine(
+                settingsRepository.isTouchHapticFeedbackEnabled(),
+                settingsRepository.getSoftInputOpacity(),
+                settingsRepository.isVirtualJoystickEnabled(),
+            ) { isHapticFeedbackEnabled, inputOpacity, isVirtualJoystickEnabled ->
+                Triple(isHapticFeedbackEnabled, inputOpacity, isVirtualJoystickEnabled)
+            }
+
             combine(
                 _layout,
                 _currentLayout,
                 settingsRepository.getSoftInputBehaviour(),
-                settingsRepository.isTouchHapticFeedbackEnabled(),
-                settingsRepository.getSoftInputOpacity(),
-                settingsRepository.isVirtualJoystickEnabled(),
-            ) { layoutConfiguration, variant, softInputBehaviour, isHapticFeedbackEnabled, inputOpacity, isVirtualJoystickEnabled ->
+                inputPreferences,
+            ) { layoutConfiguration, variant, softInputBehaviour, inputSettings ->
+                val (isHapticFeedbackEnabled, inputOpacity, isVirtualJoystickEnabled) = inputSettings
                 val layout = variant?.second
                 if (layoutConfiguration == null || layout == null) {
                     null
