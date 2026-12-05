@@ -5,15 +5,14 @@ import android.view.View
 import me.magnum.melonds.common.vibration.TouchVibrator
 import me.magnum.melonds.domain.model.Input
 import me.magnum.melonds.ui.emulator.input.view.VirtualJoystickView
-import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.roundToInt
 
 /**
- * Semidynamic touch joystick.
+ * Low-allocation semidynamic touch joystick.
  *
- * The joystick emits only the same four digital inputs used by the original
- * D-pad. No analog values are sent to the emulation core.
+ * The joystick emits only the four digital inputs used by the original D-pad.
+ * Direction selection uses integer bit flags and simple float comparisons:
+ * no collections, iterators, atan2, degree conversion or temporary objects
+ * are needed while a finger moves.
  */
 class JoystickInputHandler(
     inputListener: IInputListener,
@@ -22,8 +21,7 @@ class JoystickInputHandler(
 ) : FeedbackInputHandler(inputListener, enableHapticFeedback, touchVibrator) {
 
     private var activePointerId = MotionEvent.INVALID_POINTER_ID
-    private val pressedInputs = linkedSetOf<Input>()
-    private val nextInputs = linkedSetOf<Input>()
+    private var pressedMask = 0
 
     override fun onTouch(view: View, event: MotionEvent): Boolean {
         val joystickView = view as? VirtualJoystickView ?: return false
@@ -59,84 +57,75 @@ class JoystickInputHandler(
     }
 
     private fun updateDigitalInputs(source: View, joystickView: VirtualJoystickView) {
-        val radius = joystickView.movementRadius.coerceAtLeast(1f)
-        val normalizedX = (joystickView.displacementX / radius).coerceIn(-1f, 1f)
-        val normalizedY = (joystickView.displacementY / radius).coerceIn(-1f, 1f)
+        val radius = joystickView.movementRadius
+        if (radius <= 0f) return
+
+        val x = joystickView.displacementX / radius
+        val y = joystickView.displacementY / radius
         val deadzone = 0.22f
-        val sectorHalfWidthDegrees = 22.49
+        var nextMask = 0
 
-        nextInputs.clear()
+        if (x * x + y * y >= deadzone * deadzone) {
+            val absX = kotlin.math.abs(x)
+            val absY = kotlin.math.abs(y)
 
-        if (normalizedX * normalizedX + normalizedY * normalizedY >= deadzone * deadzone) {
-            // 0° = right; screen Y is inverted to make angles counter-clockwise.
-            val angle = (Math.toDegrees(atan2(-normalizedY.toDouble(), normalizedX.toDouble())) + 360.0) % 360.0
-            val nearestSector = (angle / 45.0).roundToInt() % 8
-            val sectorCenter = nearestSector * 45.0
-            val rawDifference = abs(angle - sectorCenter)
-            val angularDifference = minOf(rawDifference, 360.0 - rawDifference)
-
-            // The 0.02° gaps at sector borders intentionally produce neutral input.
-            if (angularDifference <= sectorHalfWidthDegrees) {
-                when (nearestSector) {
-                    0 -> nextInputs.add(Input.RIGHT)
-                    1 -> {
-                        nextInputs.add(Input.RIGHT)
-                        nextInputs.add(Input.UP)
-                    }
-                    2 -> nextInputs.add(Input.UP)
-                    3 -> {
-                        nextInputs.add(Input.LEFT)
-                        nextInputs.add(Input.UP)
-                    }
-                    4 -> nextInputs.add(Input.LEFT)
-                    5 -> {
-                        nextInputs.add(Input.LEFT)
-                        nextInputs.add(Input.DOWN)
-                    }
-                    6 -> nextInputs.add(Input.DOWN)
-                    7 -> {
-                        nextInputs.add(Input.RIGHT)
-                        nextInputs.add(Input.DOWN)
-                    }
-                }
+            // tan(67.5°): boundaries between straight and diagonal sectors.
+            // The remaining middle region is the 45° diagonal sector.
+            if (absX > absY * DIAGONAL_BOUNDARY) {
+                nextMask = if (x > 0f) RIGHT_MASK else LEFT_MASK
+            } else if (absY > absX * DIAGONAL_BOUNDARY) {
+                nextMask = if (y < 0f) UP_MASK else DOWN_MASK
+            } else {
+                nextMask = if (x > 0f) RIGHT_MASK else LEFT_MASK
+                nextMask = nextMask or if (y < 0f) UP_MASK else DOWN_MASK
             }
         }
 
-        var releasedAny = false
-        val iterator = pressedInputs.iterator()
-        while (iterator.hasNext()) {
-            val input = iterator.next()
-            if (input !in nextInputs) {
-                inputListener.onKeyReleased(input)
-                iterator.remove()
-                releasedAny = true
-            }
+        val releasedMask = pressedMask and nextMask.inv()
+        val pressedNowMask = nextMask and pressedMask.inv()
+
+        if (releasedMask != 0) {
+            if ((releasedMask and RIGHT_MASK) != 0) inputListener.onKeyReleased(Input.RIGHT)
+            if ((releasedMask and UP_MASK) != 0) inputListener.onKeyReleased(Input.UP)
+            if ((releasedMask and LEFT_MASK) != 0) inputListener.onKeyReleased(Input.LEFT)
+            if ((releasedMask and DOWN_MASK) != 0) inputListener.onKeyReleased(Input.DOWN)
         }
 
-        var pressedAny = false
-        for (input in nextInputs) {
-            if (pressedInputs.add(input)) {
-                inputListener.onKeyPress(input)
-                pressedAny = true
-            }
+        if (pressedNowMask != 0) {
+            if ((pressedNowMask and RIGHT_MASK) != 0) inputListener.onKeyPress(Input.RIGHT)
+            if ((pressedNowMask and UP_MASK) != 0) inputListener.onKeyPress(Input.UP)
+            if ((pressedNowMask and LEFT_MASK) != 0) inputListener.onKeyPress(Input.LEFT)
+            if ((pressedNowMask and DOWN_MASK) != 0) inputListener.onKeyPress(Input.DOWN)
         }
 
-        if (releasedAny) performHapticFeedback(source, HapticFeedbackType.KEY_RELEASE)
-        if (pressedAny) performHapticFeedback(source, HapticFeedbackType.KEY_PRESS)
+        pressedMask = nextMask
+
+        if (releasedMask != 0) performHapticFeedback(source, HapticFeedbackType.KEY_RELEASE)
+        if (pressedNowMask != 0) performHapticFeedback(source, HapticFeedbackType.KEY_PRESS)
     }
 
     private fun releaseAll(source: View, joystickView: VirtualJoystickView) {
-        val hadPressedInputs = pressedInputs.isNotEmpty()
-        for (input in pressedInputs) {
-            inputListener.onKeyReleased(input)
-        }
-        pressedInputs.clear()
-        nextInputs.clear()
+        val hadPressedInputs = pressedMask != 0
+
+        if ((pressedMask and RIGHT_MASK) != 0) inputListener.onKeyReleased(Input.RIGHT)
+        if ((pressedMask and UP_MASK) != 0) inputListener.onKeyReleased(Input.UP)
+        if ((pressedMask and LEFT_MASK) != 0) inputListener.onKeyReleased(Input.LEFT)
+        if ((pressedMask and DOWN_MASK) != 0) inputListener.onKeyReleased(Input.DOWN)
+
+        pressedMask = 0
         activePointerId = MotionEvent.INVALID_POINTER_ID
         joystickView.endTouch()
 
         if (hadPressedInputs) {
             performHapticFeedback(source, HapticFeedbackType.KEY_RELEASE)
         }
+    }
+
+    private companion object {
+        const val RIGHT_MASK = 1
+        const val UP_MASK = 1 shl 1
+        const val LEFT_MASK = 1 shl 2
+        const val DOWN_MASK = 1 shl 3
+        const val DIAGONAL_BOUNDARY = 2.41421356f
     }
 }
