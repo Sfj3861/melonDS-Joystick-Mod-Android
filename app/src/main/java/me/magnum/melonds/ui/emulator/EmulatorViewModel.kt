@@ -618,7 +618,8 @@ class EmulatorViewModel @Inject constructor(
                 settingsRepository.getSoftInputBehaviour(),
                 settingsRepository.isTouchHapticFeedbackEnabled(),
                 settingsRepository.getSoftInputOpacity(),
-            ) { layoutConfiguration, variant, softInputBehaviour, isHapticFeedbackEnabled, inputOpacity ->
+                settingsRepository.isVirtualJoystickEnabled(),
+            ) { layoutConfiguration, variant, softInputBehaviour, isHapticFeedbackEnabled, inputOpacity, isVirtualJoystickEnabled ->
                 val layout = variant?.second
                 if (layoutConfiguration == null || layout == null) {
                     null
@@ -633,6 +634,7 @@ class EmulatorViewModel @Inject constructor(
                         softInputBehaviour = softInputBehaviour,
                         softInputOpacity = opacity,
                         isHapticFeedbackEnabled = isHapticFeedbackEnabled,
+                        isVirtualJoystickEnabled = isVirtualJoystickEnabled,
                         layoutOrientation = layoutConfiguration.orientation,
                         layout = layout,
                     )
