@@ -568,8 +568,9 @@ class LayoutEditorManagerView(
         binding.seekBarWidth.isVisible = isScreen
         binding.layoutHeightLabels.isVisible = isScreen
         binding.seekBarHeight.isVisible = isScreen
-        binding.layoutAlphaLabels.isVisible = isScreen
-        binding.seekBarAlpha.isVisible = isScreen
+        // Opacity is useful for both screens and touch controls.
+        binding.layoutAlphaLabels.isVisible = true
+        binding.seekBarAlpha.isVisible = true
         binding.layoutAspectRatio.isVisible = isScreen
         binding.checkboxAboveScreen.isVisible = isScreen
         binding.buttonCenterHorizontal.isVisible = isScreen
