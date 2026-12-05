@@ -121,7 +121,7 @@ class VirtualJoystickView @JvmOverloads constructor(
 
         canvas.drawCircle(baseX, baseY, baseRadius, basePaint)
         canvas.drawCircle(baseX, baseY, baseRadius, rimPaint)
-        canvas.drawCircle(knobX, knobY, baseRadius * 0.43f, knobPaint)
+        canvas.drawCircle(knobX, knobY, baseRadius * 0.34f, knobPaint)
         canvas.drawCircle(knobX, knobY, baseRadius * 0.43f, knobRimPaint)
     }
 }
