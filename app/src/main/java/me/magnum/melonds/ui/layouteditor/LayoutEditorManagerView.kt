@@ -573,8 +573,9 @@ class LayoutEditorManagerView(
         binding.seekBarAlpha.isVisible = true
         binding.layoutAspectRatio.isVisible = isScreen
         binding.checkboxAboveScreen.isVisible = isScreen
-        binding.buttonCenterHorizontal.isVisible = isScreen
-        binding.buttonCenterVertical.isVisible = isScreen
+        // Centering is useful for controls as well as the two DS screens.
+        binding.buttonCenterHorizontal.isVisible = true
+        binding.buttonCenterVertical.isVisible = true
 
         currentWidthScale = widthScale
         currentHeightScale = heightScale
