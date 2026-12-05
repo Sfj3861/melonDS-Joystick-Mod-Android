@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import me.magnum.melonds.R
 import android.util.AttributeSet
 import android.view.View
 import kotlin.math.hypot
@@ -17,6 +18,8 @@ class VirtualJoystickView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
+
+    private val dpadDrawable = context.getDrawable(R.drawable.keypad)
 
     private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0x557F8792
@@ -75,8 +78,8 @@ class VirtualJoystickView @JvmOverloads constructor(
         active = true
         // Keep the visual base inside the component while preserving a generous
         // invisible hitbox across the entire component.
-        baseX = x.coerceIn(baseRadius, (width - baseRadius).coerceAtLeast(baseRadius))
-        baseY = y.coerceIn(baseRadius, (height - baseRadius).coerceAtLeast(baseRadius))
+        baseX = x
+        baseY = y
         knobX = baseX
         knobY = baseY
         invalidate()
@@ -109,14 +112,10 @@ class VirtualJoystickView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (!joystickEnabled) {
-            val cx = width / 2f
-            val cy = height / 2f
-            val arm = min(width, height) * 0.19f
-            val half = arm * 0.48f
-            val corner = half * 0.28f
-            canvas.drawRoundRect(RectF(cx - half, cy - arm * 1.55f, cx + half, cy + arm * 1.55f), corner, corner, basePaint)
-            canvas.drawRoundRect(RectF(cx - arm * 1.55f, cy - half, cx + arm * 1.55f, cy + half), corner, corner, basePaint)
-            canvas.drawCircle(cx, cy, half * 0.8f, rimPaint)
+            dpadDrawable?.let {
+                it.setBounds(0, 0, width, height)
+                it.draw(canvas)
+            }
             return
         }
         if (!active) return
