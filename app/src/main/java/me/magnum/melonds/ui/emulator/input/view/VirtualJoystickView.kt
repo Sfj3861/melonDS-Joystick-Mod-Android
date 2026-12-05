@@ -111,6 +111,9 @@ class VirtualJoystickView @JvmOverloads constructor(
     }
 
     private fun updateShaders() {
+        // Runtime layout settings can be applied before the first measurement.
+        if (baseRadius <= 0f) return
+
         basePaint.shader = RadialGradient(
             baseX - baseRadius * 0.22f,
             baseY - baseRadius * 0.28f,
