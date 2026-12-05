@@ -288,6 +288,10 @@
     <string name="input_reset">@string/reset</string>
     <string name="input_dpad">Cruceta</string>
     <string name="input_abxy_buttons">Botones ABXY</string>
+    <string name="input_a">Botón A</string>
+    <string name="input_b">Botón B</string>
+    <string name="input_x">Botón X</string>
+    <string name="input_y">Botón Y</string>
     <string name="input_swap_screens">Intercambiar pantallas</string>
     <string name="input_quick_save">Guardado rápido</string>
     <string name="input_quick_load">Carga rápida</string>
