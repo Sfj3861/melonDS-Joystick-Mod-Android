@@ -38,6 +38,7 @@ class VirtualJoystickView @JvmOverloads constructor(
     }
 
     private var active = false
+    private var joystickEnabled = true
     private var baseX = 0f
     private var baseY = 0f
     private var knobX = 0f
@@ -62,6 +63,12 @@ class VirtualJoystickView @JvmOverloads constructor(
             knobX = baseX
             knobY = baseY
         }
+    }
+
+    fun setJoystickEnabled(enabled: Boolean) {
+        joystickEnabled = enabled
+        active = false
+        invalidate()
     }
 
     fun beginTouch(x: Float, y: Float) {
@@ -101,6 +108,17 @@ class VirtualJoystickView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (!joystickEnabled) {
+            val cx = width / 2f
+            val cy = height / 2f
+            val arm = min(width, height) * 0.19f
+            val half = arm * 0.48f
+            val corner = half * 0.28f
+            canvas.drawRoundRect(RectF(cx - half, cy - arm * 1.55f, cx + half, cy + arm * 1.55f), corner, corner, basePaint)
+            canvas.drawRoundRect(RectF(cx - arm * 1.55f, cy - half, cx + arm * 1.55f, cy + half), corner, corner, basePaint)
+            canvas.drawCircle(cx, cy, half * 0.8f, rimPaint)
+            return
+        }
         if (!active) return
 
         canvas.drawCircle(baseX, baseY, baseRadius, basePaint)
