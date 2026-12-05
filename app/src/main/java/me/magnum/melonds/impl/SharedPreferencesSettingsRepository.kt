@@ -470,6 +470,12 @@ class SharedPreferencesSettingsRepository(
         }
     }
 
+    override fun isVirtualJoystickEnabled(): Flow<Boolean> {
+        return getOrCreatePreferenceSharedFlow("input_virtual_joystick") {
+            preferences.getBoolean("input_virtual_joystick", true)
+        }
+    }
+
     override fun isTouchHapticFeedbackEnabled(): Flow<Boolean> {
         return getOrCreatePreferenceSharedFlow("input_touch_haptic_feedback_enabled") {
             preferences.getBoolean("input_touch_haptic_feedback_enabled", true)
