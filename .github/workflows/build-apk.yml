@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -33,10 +33,23 @@ jobs:
           chmod +x ./gradlew
           ./gradlew :app:assembleGitHubNightlyDebug --stacktrace
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: melonDS-joystick-mod-apk
           path: app/build/outputs/apk/gitHubNightly/debug/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: beta-${{ github.run_number }}
+          name: melonDS Joystick Mod Beta ${{ github.run_number }}
+          body: |
+            Installable Android debug build of melonDS Joystick Mod.
+
+            This is a prerelease build generated automatically from the master branch.
+          prerelease: true
+          make_latest: false
+          files: app/build/outputs/apk/gitHubNightly/debug/*.apk
