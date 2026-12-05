@@ -127,7 +127,9 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
         getLayoutComponentViews().forEach {
             if (!it.component.isScreen()) {
                 it.view.apply {
-                    alpha = inputAlpha
+                    // Preserve per-component opacity from the layout editor while
+                    // applying the global soft-input opacity setting.
+                    alpha = it.baseAlpha * inputAlpha
                 }
             }
         }
