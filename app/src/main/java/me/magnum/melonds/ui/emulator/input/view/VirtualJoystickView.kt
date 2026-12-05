@@ -3,15 +3,18 @@ package me.magnum.melonds.ui.emulator.input.view
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import me.magnum.melonds.R
 import android.util.AttributeSet
 import android.view.View
-import kotlin.math.hypot
+import me.magnum.melonds.R
+import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 /**
- * Minimal, semidynamic joystick artwork. The whole view bounds are the invisible
- * acquisition hitbox; the visible base appears where the first finger touches.
+ * Lightweight semidynamic joystick artwork.
+ *
+ * The control remains visible while idle. Its visual origin follows the initial
+ * touch while pressed, then returns to the component center on release.
  */
 class VirtualJoystickView @JvmOverloads constructor(
     context: Context,
@@ -49,6 +52,11 @@ class VirtualJoystickView @JvmOverloads constructor(
     var movementRadius: Float = 0f
         private set
 
+    var displacementX: Float = 0f
+        private set
+    var displacementY: Float = 0f
+        private set
+
     init {
         isClickable = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -59,53 +67,71 @@ class VirtualJoystickView @JvmOverloads constructor(
         val shortestSide = min(w, h).toFloat()
         baseRadius = shortestSide * 0.29f
         movementRadius = shortestSide * 0.19f
-        if (!active) {
-            baseX = w / 2f
-            baseY = h / 2f
-            knobX = baseX
-            knobY = baseY
-        }
+        baseX = w / 2f
+        baseY = h / 2f
+        knobX = baseX
+        knobY = baseY
+        displacementX = 0f
+        displacementY = 0f
     }
 
     fun setJoystickEnabled(enabled: Boolean) {
+        if (joystickEnabled == enabled) return
         joystickEnabled = enabled
         active = false
+        resetToCenter()
         invalidate()
     }
 
     fun beginTouch(x: Float, y: Float) {
         active = true
-        // Keep the visual base inside the component while preserving a generous
-        // invisible hitbox across the entire component.
-        baseX = x
-        baseY = y
+        val margin = baseRadius + rimPaint.strokeWidth
+        baseX = x.coerceIn(margin, max(margin, width - margin))
+        baseY = y.coerceIn(margin, max(margin, height - margin))
         knobX = baseX
         knobY = baseY
+        displacementX = 0f
+        displacementY = 0f
         invalidate()
     }
 
-    /** Returns the clamped X/Y displacement from the touch's dynamic origin. */
-    fun updateTouch(x: Float, y: Float): Pair<Float, Float> {
-        if (!active) return 0f to 0f
+    /** Updates the knob without allocating a Pair for every MotionEvent. */
+    fun updateTouch(x: Float, y: Float) {
+        if (!active) return
+
         var dx = x - baseX
         var dy = y - baseY
-        val distance = hypot(dx.toDouble(), dy.toDouble()).toFloat()
-        if (distance > movementRadius && distance > 0f) {
-            val scale = movementRadius / distance
+        val distanceSquared = dx * dx + dy * dy
+        val radiusSquared = movementRadius * movementRadius
+        if (distanceSquared > radiusSquared && distanceSquared > 0f) {
+            val scale = movementRadius / sqrt(distanceSquared)
             dx *= scale
             dy *= scale
         }
+
+        if (dx == displacementX && dy == displacementY) return
+
+        displacementX = dx
+        displacementY = dy
         knobX = baseX + dx
         knobY = baseY + dy
         invalidate()
-        return dx to dy
     }
 
     fun endTouch() {
+        if (!active) return
         active = false
+        resetToCenter()
+        invalidate()
+    }
+
+    private fun resetToCenter() {
+        baseX = width / 2f
+        baseY = height / 2f
         knobX = baseX
         knobY = baseY
-        invalidate()
+        displacementX = 0f
+        displacementY = 0f
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -117,8 +143,8 @@ class VirtualJoystickView @JvmOverloads constructor(
             }
             return
         }
-        if (!active) return
 
+        // Draw even while idle: the control is never invisible.
         canvas.drawCircle(baseX, baseY, baseRadius, basePaint)
         canvas.drawCircle(baseX, baseY, baseRadius, rimPaint)
         canvas.drawCircle(knobX, knobY, baseRadius * 0.34f, knobPaint)
