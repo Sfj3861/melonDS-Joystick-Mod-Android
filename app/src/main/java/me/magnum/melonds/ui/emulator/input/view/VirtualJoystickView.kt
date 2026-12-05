@@ -3,6 +3,8 @@ package me.magnum.melonds.ui.emulator.input.view
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 import me.magnum.melonds.R
@@ -15,6 +17,9 @@ import kotlin.math.sqrt
  *
  * The control remains visible while idle. Its visual origin follows the initial
  * touch while pressed, then returns to the component center on release.
+ *
+ * The layered gradients and guide marks are created only when the view changes
+ * size, keeping the per-frame drawing path allocation-free.
  */
 class VirtualJoystickView @JvmOverloads constructor(
     context: Context,
@@ -23,23 +28,39 @@ class VirtualJoystickView @JvmOverloads constructor(
 
     private val dpadDrawable = context.getDrawable(R.drawable.keypad)
 
+    private val outerGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x2876A9FA
+        style = Paint.Style.STROKE
+    }
     private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0x557F8792
         style = Paint.Style.FILL
     }
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x887F8792.toInt()
+        color = 0xAA9AA8BA.toInt()
         style = Paint.Style.STROKE
-        strokeWidth = resources.displayMetrics.density * 1.5f
+    }
+    private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x667F91A8
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val innerRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x557F91A8
+        style = Paint.Style.STROKE
     }
     private val knobPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xCCF2F4F7.toInt()
+        color = 0xFFE9F1FF.toInt()
         style = Paint.Style.FILL
     }
     private val knobRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xAA343A40.toInt()
+        color = 0xCC243247.toInt()
         style = Paint.Style.STROKE
-        strokeWidth = resources.displayMetrics.density
+    }
+    private val knobHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x66FFFFFF
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
     }
 
     private var active = false
@@ -49,6 +70,8 @@ class VirtualJoystickView @JvmOverloads constructor(
     private var knobX = 0f
     private var knobY = 0f
     private var baseRadius = 0f
+    private var guideInnerRadius = 0f
+    private var guideOuterRadius = 0f
     var movementRadius: Float = 0f
         private set
 
@@ -67,12 +90,39 @@ class VirtualJoystickView @JvmOverloads constructor(
         val shortestSide = min(w, h).toFloat()
         baseRadius = shortestSide * 0.29f
         movementRadius = shortestSide * 0.19f
+        guideInnerRadius = baseRadius * 0.70f
+        guideOuterRadius = baseRadius * 0.82f
+        val density = resources.displayMetrics.density
+        outerGlowPaint.strokeWidth = 3f * density
+        rimPaint.strokeWidth = 1.6f * density
+        guidePaint.strokeWidth = 1.35f * density
+        innerRingPaint.strokeWidth = 1f * density
+        knobRimPaint.strokeWidth = 1.4f * density
+        knobHighlightPaint.strokeWidth = 1f * density
+
         baseX = w / 2f
         baseY = h / 2f
         knobX = baseX
         knobY = baseY
         displacementX = 0f
         displacementY = 0f
+
+        basePaint.shader = RadialGradient(
+            baseX - baseRadius * 0.22f,
+            baseY - baseRadius * 0.28f,
+            baseRadius * 1.45f,
+            intArrayOf(0x667C9CC5, 0x555C718D, 0xAA202B3A.toInt()),
+            floatArrayOf(0f, 0.62f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        knobPaint.shader = RadialGradient(
+            baseX - baseRadius * 0.10f,
+            baseY - baseRadius * 0.14f,
+            baseRadius * 0.58f,
+            intArrayOf(0xFFFFFFFF.toInt(), 0xFFE0E9F7.toInt(), 0xFF91A4C0.toInt()),
+            floatArrayOf(0f, 0.68f, 1f),
+            Shader.TileMode.CLAMP
+        )
     }
 
     fun setJoystickEnabled(enabled: Boolean) {
@@ -144,10 +194,39 @@ class VirtualJoystickView @JvmOverloads constructor(
             return
         }
 
-        // Draw even while idle: the control is never invisible.
+        // Premium layered artwork, with all Paint and Shader objects reused.
+        canvas.drawCircle(baseX, baseY, baseRadius * 1.04f, outerGlowPaint)
         canvas.drawCircle(baseX, baseY, baseRadius, basePaint)
         canvas.drawCircle(baseX, baseY, baseRadius, rimPaint)
-        canvas.drawCircle(knobX, knobY, baseRadius * 0.34f, knobPaint)
-        canvas.drawCircle(knobX, knobY, baseRadius * 0.43f, knobRimPaint)
+        canvas.drawCircle(baseX, baseY, guideInnerRadius, innerRingPaint)
+
+        val tickStart = guideInnerRadius
+        val tickEnd = guideOuterRadius
+        for (index in 0 until 8) {
+            val angle = index * (Math.PI / 4.0)
+            val cosAngle = kotlin.math.cos(angle).toFloat()
+            val sinAngle = kotlin.math.sin(angle).toFloat()
+            canvas.drawLine(
+                baseX + cosAngle * tickStart,
+                baseY + sinAngle * tickStart,
+                baseX + cosAngle * tickEnd,
+                baseY + sinAngle * tickEnd,
+                guidePaint
+            )
+        }
+
+        val knobRadius = baseRadius * 0.37f
+        canvas.drawCircle(knobX, knobY, knobRadius * 1.16f, knobRimPaint)
+        canvas.drawCircle(knobX, knobY, knobRadius, knobPaint)
+        canvas.drawArc(
+            knobX - knobRadius * 0.72f,
+            knobY - knobRadius * 0.72f,
+            knobX + knobRadius * 0.72f,
+            knobY + knobRadius * 0.72f,
+            205f,
+            125f,
+            false,
+            knobHighlightPaint
+        )
     }
 }
