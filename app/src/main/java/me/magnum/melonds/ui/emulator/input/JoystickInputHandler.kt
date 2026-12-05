@@ -7,14 +7,13 @@ import me.magnum.melonds.domain.model.Input
 import me.magnum.melonds.ui.emulator.input.view.VirtualJoystickView
 import kotlin.math.abs
 import kotlin.math.atan2
-import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
  * Semidynamic touch joystick.
  *
- * The joystick only emits the same four digital inputs used by the original D-pad.
- * It never sends analog values to the emulation core.
+ * The joystick emits only the same four digital inputs used by the original
+ * D-pad. No analog values are sent to the emulation core.
  */
 class JoystickInputHandler(
     inputListener: IInputListener,
@@ -24,6 +23,7 @@ class JoystickInputHandler(
 
     private var activePointerId = MotionEvent.INVALID_POINTER_ID
     private val pressedInputs = linkedSetOf<Input>()
+    private val nextInputs = linkedSetOf<Input>()
 
     override fun onTouch(view: View, event: MotionEvent): Boolean {
         val joystickView = view as? VirtualJoystickView ?: return false
@@ -34,14 +34,15 @@ class JoystickInputHandler(
                     val index = event.actionIndex
                     activePointerId = event.getPointerId(index)
                     joystickView.beginTouch(event.getX(index), event.getY(index))
-                    updateDigitalInputs(view, joystickView, event.getX(index), event.getY(index))
+                    updateDigitalInputs(view, joystickView)
                 }
             }
 
             MotionEvent.ACTION_MOVE -> {
                 val index = event.findPointerIndex(activePointerId)
                 if (index >= 0) {
-                    updateDigitalInputs(view, joystickView, event.getX(index), event.getY(index))
+                    joystickView.updateTouch(event.getX(index), event.getY(index))
+                    updateDigitalInputs(view, joystickView)
                 }
             }
 
@@ -57,30 +58,24 @@ class JoystickInputHandler(
         return true
     }
 
-    private fun updateDigitalInputs(
-        source: View,
-        joystickView: VirtualJoystickView,
-        pointerX: Float,
-        pointerY: Float,
-    ) {
-        val displacement = joystickView.updateTouch(pointerX, pointerY)
+    private fun updateDigitalInputs(source: View, joystickView: VirtualJoystickView) {
         val radius = joystickView.movementRadius.coerceAtLeast(1f)
-        val normalizedX = (displacement.first / radius).coerceIn(-1f, 1f)
-        val normalizedY = (displacement.second / radius).coerceIn(-1f, 1f)
+        val normalizedX = (joystickView.displacementX / radius).coerceIn(-1f, 1f)
+        val normalizedY = (joystickView.displacementY / radius).coerceIn(-1f, 1f)
         val deadzone = 0.22f
         val sectorHalfWidthDegrees = 22.49
-        val nextInputs = linkedSetOf<Input>()
 
-        if (hypot(normalizedX.toDouble(), normalizedY.toDouble()) >= deadzone) {
-            // 0° = right; angles increase counter-clockwise, so screen Y is inverted.
+        nextInputs.clear()
+
+        if (normalizedX * normalizedX + normalizedY * normalizedY >= deadzone * deadzone) {
+            // 0° = right; screen Y is inverted to make angles counter-clockwise.
             val angle = (Math.toDegrees(atan2(-normalizedY.toDouble(), normalizedX.toDouble())) + 360.0) % 360.0
             val nearestSector = (angle / 45.0).roundToInt() % 8
             val sectorCenter = nearestSector * 45.0
             val rawDifference = abs(angle - sectorCenter)
             val angularDifference = minOf(rawDifference, 360.0 - rawDifference)
 
-            // Accept directions only within ±22.49°. The 0.02° gaps at sector
-            // borders intentionally produce neutral input instead of ambiguity.
+            // The 0.02° gaps at sector borders intentionally produce neutral input.
             if (angularDifference <= sectorHalfWidthDegrees) {
                 when (nearestSector) {
                     0 -> nextInputs.add(Input.RIGHT)
@@ -107,26 +102,41 @@ class JoystickInputHandler(
             }
         }
 
-        val released = pressedInputs.filterNot { it in nextInputs }
-        val pressed = nextInputs.filterNot { it in pressedInputs }
+        var releasedAny = false
+        val iterator = pressedInputs.iterator()
+        while (iterator.hasNext()) {
+            val input = iterator.next()
+            if (input !in nextInputs) {
+                inputListener.onKeyReleased(input)
+                iterator.remove()
+                releasedAny = true
+            }
+        }
 
-        released.forEach(inputListener::onKeyReleased)
-        pressed.forEach(inputListener::onKeyPress)
+        var pressedAny = false
+        for (input in nextInputs) {
+            if (pressedInputs.add(input)) {
+                inputListener.onKeyPress(input)
+                pressedAny = true
+            }
+        }
 
-        if (released.isNotEmpty()) performHapticFeedback(source, HapticFeedbackType.KEY_RELEASE)
-        if (pressed.isNotEmpty()) performHapticFeedback(source, HapticFeedbackType.KEY_PRESS)
-
-        pressedInputs.clear()
-        pressedInputs.addAll(nextInputs)
+        if (releasedAny) performHapticFeedback(source, HapticFeedbackType.KEY_RELEASE)
+        if (pressedAny) performHapticFeedback(source, HapticFeedbackType.KEY_PRESS)
     }
 
     private fun releaseAll(source: View, joystickView: VirtualJoystickView) {
-        pressedInputs.forEach(inputListener::onKeyReleased)
-        if (pressedInputs.isNotEmpty()) {
-            performHapticFeedback(source, HapticFeedbackType.KEY_RELEASE)
+        val hadPressedInputs = pressedInputs.isNotEmpty()
+        for (input in pressedInputs) {
+            inputListener.onKeyReleased(input)
         }
         pressedInputs.clear()
+        nextInputs.clear()
         activePointerId = MotionEvent.INVALID_POINTER_ID
         joystickView.endTouch()
+
+        if (hadPressedInputs) {
+            performHapticFeedback(source, HapticFeedbackType.KEY_RELEASE)
+        }
     }
 }
