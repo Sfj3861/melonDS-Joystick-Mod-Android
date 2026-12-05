@@ -107,6 +107,10 @@ class VirtualJoystickView @JvmOverloads constructor(
         displacementX = 0f
         displacementY = 0f
 
+        updateShaders()
+    }
+
+    private fun updateShaders() {
         basePaint.shader = RadialGradient(
             baseX - baseRadius * 0.22f,
             baseY - baseRadius * 0.28f,
@@ -142,6 +146,7 @@ class VirtualJoystickView @JvmOverloads constructor(
         knobY = baseY
         displacementX = 0f
         displacementY = 0f
+        updateShaders()
         invalidate()
     }
 
@@ -182,6 +187,7 @@ class VirtualJoystickView @JvmOverloads constructor(
         knobY = baseY
         displacementX = 0f
         displacementY = 0f
+        updateShaders()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -202,18 +208,16 @@ class VirtualJoystickView @JvmOverloads constructor(
 
         val tickStart = guideInnerRadius
         val tickEnd = guideOuterRadius
-        for (index in 0 until 8) {
-            val angle = index * (Math.PI / 4.0)
-            val cosAngle = kotlin.math.cos(angle).toFloat()
-            val sinAngle = kotlin.math.sin(angle).toFloat()
-            canvas.drawLine(
-                baseX + cosAngle * tickStart,
-                baseY + sinAngle * tickStart,
-                baseX + cosAngle * tickEnd,
-                baseY + sinAngle * tickEnd,
-                guidePaint
-            )
-        }
+        val diagonalStart = tickStart * 0.70710678f
+        val diagonalEnd = tickEnd * 0.70710678f
+        canvas.drawLine(baseX, baseY - tickStart, baseX, baseY - tickEnd, guidePaint)
+        canvas.drawLine(baseX + tickStart, baseY, baseX + tickEnd, baseY, guidePaint)
+        canvas.drawLine(baseX, baseY + tickStart, baseX, baseY + tickEnd, guidePaint)
+        canvas.drawLine(baseX - tickStart, baseY, baseX - tickEnd, baseY, guidePaint)
+        canvas.drawLine(baseX + diagonalStart, baseY - diagonalStart, baseX + diagonalEnd, baseY - diagonalEnd, guidePaint)
+        canvas.drawLine(baseX + diagonalStart, baseY + diagonalStart, baseX + diagonalEnd, baseY + diagonalEnd, guidePaint)
+        canvas.drawLine(baseX - diagonalStart, baseY + diagonalStart, baseX - diagonalEnd, baseY + diagonalEnd, guidePaint)
+        canvas.drawLine(baseX - diagonalStart, baseY - diagonalStart, baseX - diagonalEnd, baseY - diagonalEnd, guidePaint)
 
         val knobRadius = baseRadius * 0.37f
         canvas.drawCircle(knobX, knobY, knobRadius * 1.16f, knobRimPaint)
