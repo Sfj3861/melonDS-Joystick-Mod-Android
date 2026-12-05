@@ -6,7 +6,9 @@ import me.magnum.melonds.common.vibration.TouchVibrator
 import me.magnum.melonds.domain.model.Input
 import me.magnum.melonds.ui.emulator.input.view.VirtualJoystickView
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 /**
  * Semidynamic touch joystick.
@@ -66,20 +68,42 @@ class JoystickInputHandler(
         val normalizedX = (displacement.first / radius).coerceIn(-1f, 1f)
         val normalizedY = (displacement.second / radius).coerceIn(-1f, 1f)
         val deadzone = 0.22f
-        val diagonalRatio = 2.4142f
+        val sectorHalfWidthDegrees = 22.49
         val nextInputs = linkedSetOf<Input>()
 
         if (hypot(normalizedX.toDouble(), normalizedY.toDouble()) >= deadzone) {
-            val absoluteX = abs(normalizedX)
-            val absoluteY = abs(normalizedY)
+            // 0° = right; angles increase counter-clockwise, so screen Y is inverted.
+            val angle = (Math.toDegrees(atan2(-normalizedY.toDouble(), normalizedX.toDouble())) + 360.0) % 360.0
+            val nearestSector = (angle / 45.0).roundToInt() % 8
+            val sectorCenter = nearestSector * 45.0
+            val rawDifference = abs(angle - sectorCenter)
+            val angularDifference = minOf(rawDifference, 360.0 - rawDifference)
 
-            if (absoluteX > absoluteY * diagonalRatio) {
-                nextInputs.add(if (normalizedX < 0f) Input.LEFT else Input.RIGHT)
-            } else if (absoluteY > absoluteX * diagonalRatio) {
-                nextInputs.add(if (normalizedY < 0f) Input.UP else Input.DOWN)
-            } else {
-                if (normalizedX < 0f) nextInputs.add(Input.LEFT) else nextInputs.add(Input.RIGHT)
-                if (normalizedY < 0f) nextInputs.add(Input.UP) else nextInputs.add(Input.DOWN)
+            // Accept directions only within ±22.49°. The 0.02° gaps at sector
+            // borders intentionally produce neutral input instead of ambiguity.
+            if (angularDifference <= sectorHalfWidthDegrees) {
+                when (nearestSector) {
+                    0 -> nextInputs.add(Input.RIGHT)
+                    1 -> {
+                        nextInputs.add(Input.RIGHT)
+                        nextInputs.add(Input.UP)
+                    }
+                    2 -> nextInputs.add(Input.UP)
+                    3 -> {
+                        nextInputs.add(Input.LEFT)
+                        nextInputs.add(Input.UP)
+                    }
+                    4 -> nextInputs.add(Input.LEFT)
+                    5 -> {
+                        nextInputs.add(Input.LEFT)
+                        nextInputs.add(Input.DOWN)
+                    }
+                    6 -> nextInputs.add(Input.DOWN)
+                    7 -> {
+                        nextInputs.add(Input.RIGHT)
+                        nextInputs.add(Input.DOWN)
+                    }
+                }
             }
         }
 
