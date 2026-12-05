@@ -3,7 +3,6 @@ package me.magnum.melonds.ui.emulator.input.view
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.RectF
 import me.magnum.melonds.R
 import android.util.AttributeSet
 import android.view.View
