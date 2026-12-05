@@ -89,7 +89,7 @@ class VirtualJoystickView @JvmOverloads constructor(
         if (!active) return 0f to 0f
         var dx = x - baseX
         var dy = y - baseY
-        val distance = hypot(dx, dy)
+        val distance = hypot(dx.toDouble(), dy.toDouble()).toFloat()
         if (distance > movementRadius && distance > 0f) {
             val scale = movementRadius / distance
             dx *= scale
