@@ -5,8 +5,6 @@ import android.view.View
 import me.magnum.melonds.common.vibration.TouchVibrator
 import me.magnum.melonds.domain.model.Input
 import me.magnum.melonds.ui.emulator.input.view.VirtualJoystickView
-import kotlin.math.abs
-import kotlin.math.hypot
 
 /**
  * Semidynamic touch joystick.
