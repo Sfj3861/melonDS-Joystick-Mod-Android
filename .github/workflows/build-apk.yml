@@ -28,16 +28,32 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Build installable debug APK
+      - name: Create temporary CI signing key
+        run: |
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/melonds-ci.keystore" \
+            -storepass "${{ secrets.CI_KEYSTORE_PASSWORD || 'temporary-ci-password' }}" \
+            -keypass "${{ secrets.CI_KEYSTORE_PASSWORD || 'temporary-ci-password' }}" \
+            -alias melonds-ci \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=melonDS CI,O=Build,C=US"
+          {
+            echo "MELONDS_KEYSTORE=$RUNNER_TEMP/melonds-ci.keystore"
+            echo "MELONDS_KEYSTORE_PASSWORD=${{ secrets.CI_KEYSTORE_PASSWORD || 'temporary-ci-password' }}"
+            echo "MELONDS_KEY_ALIAS=melonds-ci"
+            echo "MELONDS_KEY_PASSWORD=${{ secrets.CI_KEYSTORE_PASSWORD || 'temporary-ci-password' }}"
+          } > local.properties
+
+      - name: Build optimized release APK
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:assembleGitHubNightlyDebug --stacktrace
+          ./gradlew :app:assembleGitHubNightlyRelease --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: melonDS-joystick-mod-apk
-          path: app/build/outputs/apk/gitHubNightly/debug/*.apk
+          name: melonDS-joystick-mod-release-apk
+          path: app/build/outputs/apk/gitHubNightly/release/*.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -47,9 +63,9 @@ jobs:
           tag_name: beta-${{ github.run_number }}
           name: melonDS Joystick Mod Beta ${{ github.run_number }}
           body: |
-            Installable Android debug build of melonDS Joystick Mod.
+            Optimized Android release build of melonDS Joystick Mod.
 
             This is a prerelease build generated automatically from the master branch.
           prerelease: true
           make_latest: false
-          files: app/build/outputs/apk/gitHubNightly/debug/*.apk
+          files: app/build/outputs/apk/gitHubNightly/release/*.apk
