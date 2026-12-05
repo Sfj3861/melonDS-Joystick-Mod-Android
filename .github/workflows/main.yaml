@@ -2,6 +2,11 @@
 
 name: melonDS Android Nightly Build
 
+# Keep only the newest build for each branch when several commits arrive quickly.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 # Controls when the action will run.
 on:
   # Triggers the workflow on push to any branch
