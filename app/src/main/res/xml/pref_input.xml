@@ -3,6 +3,13 @@
         xmlns:android="http://schemas.android.com/apk/res/android"
         xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <SwitchPreference
+            android:key="input_virtual_joystick"
+            android:title="@string/virtual_joystick"
+            android:summary="@string/virtual_joystick_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+
     <Preference
             android:key="input_key_mapping"
             android:title="@string/key_mapping"
