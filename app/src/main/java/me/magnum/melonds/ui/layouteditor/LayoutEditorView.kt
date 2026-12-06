@@ -37,6 +37,7 @@ class LayoutEditorView(context: Context, attrs: AttributeSet?) : LayoutView(cont
     private var otherClickListener: OnClickListener? = null
     private val defaultComponentWidth by lazy { context.dpToPixels(100f).toInt() }
     private val minComponentSize by lazy { context.dpToPixels(30f).toInt() }
+    private val dragStartThreshold by lazy { context.dpToPixels(8f) }
     private var selectedView: LayoutComponentView? = null
     private var selectedViewAnchor = Anchor.TOP_LEFT
     private var modifiedByUser = false
@@ -156,7 +157,7 @@ class LayoutEditorView(context: Context, attrs: AttributeSet?) : LayoutView(cont
                     MotionEvent.ACTION_MOVE -> {
                         if (!dragging) {
                             val distance = sqrt((motionEvent.x - downOffsetX).pow(2f) + (motionEvent.y - downOffsetY).pow(2f))
-                            if (distance >= 25) {
+                            if (distance >= dragStartThreshold) {
                                 dragging = true
                             }
                         } else {
