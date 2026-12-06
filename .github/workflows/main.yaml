@@ -43,7 +43,7 @@ jobs:
           sed -i "s/versionName = \".*\"/versionName = \"2.0.1 ($COMMIT)\"/" buildSrc/src/main/kotlin/AppConfig.kt
           KEYSTORE_PATH="${RUNNER_TEMP}/keystore.jks"
 
-          if [ -n "$MELONDS_KEYSTORE" ] && [ -n "$MELONDS_KEYSTORE_PASSWORD" ]; then
+          if [ "$GITHUB_REF" = "refs/heads/master" ] && [ -n "$MELONDS_KEYSTORE" ] && [ -n "$MELONDS_KEYSTORE_PASSWORD" ]; then
             echo "$MELONDS_KEYSTORE" | base64 --decode > "$KEYSTORE_PATH"
             STORE_PASSWORD="$MELONDS_KEYSTORE_PASSWORD"
             keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias melonds >/dev/null
