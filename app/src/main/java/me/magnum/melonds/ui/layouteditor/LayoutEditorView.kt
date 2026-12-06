@@ -86,7 +86,13 @@ class LayoutEditorView(context: Context, attrs: AttributeSet?) : LayoutView(cont
         )
         views[component] = componentView
         modifiedByUser = true
-        selectView(componentView)
+        // Wait until Android has measured the new child; selection uses its
+        // measured dimensions to initialize the resize controls correctly.
+        componentView.view.post {
+            if (views[component] === componentView) {
+                selectView(componentView)
+            }
+        }
     }
 
     fun isModifiedByUser(): Boolean {
