@@ -66,10 +66,10 @@ jobs:
             echo "MELONDS_KEY_PASSWORD=$STORE_PASSWORD"
           } > local.properties
 
-      - name: Build optimized release APK
+      - name: Run unit tests and build optimized release APK
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:assembleGitHubNightlyRelease --stacktrace
+          ./gradlew :app:testGitHubNightlyReleaseUnitTest :app:assembleGitHubNightlyRelease --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
