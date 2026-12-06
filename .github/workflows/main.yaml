@@ -40,7 +40,7 @@ jobs:
           COMMIT=$(git rev-parse --short HEAD)
           git config user.name "${GITHUB_ACTOR}"
           git config user.email "${GITHUB_ACTOR}@users.noreply.github.com"
-          sed -i -e 's/\(versionName = "\)\(.*\)("\)/\1\2 ('"$COMMIT"')\3/g' buildSrc/src/main/kotlin/AppConfig.kt
+          sed -i "s/versionName = \".*\"/versionName = \"2.0.1 ($COMMIT)\"/" buildSrc/src/main/kotlin/AppConfig.kt
           KEYSTORE_PATH="${RUNNER_TEMP}/keystore.jks"
 
           if [ -n "$MELONDS_KEYSTORE" ] && [ -n "$MELONDS_KEYSTORE_PASSWORD" ]; then
