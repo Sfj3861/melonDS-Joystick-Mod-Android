@@ -116,4 +116,5 @@ class GitHubProdUpdatesRepository(private val context: Context, private val api:
         // Parse only the semantic version token so those labels cannot break updates.
         val versionToken = versionString.trim().substringBefore(' ')
         return Version.fromString(versionToken)
-    }}
+    }
+}
