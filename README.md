@@ -57,6 +57,8 @@ To build the project you will need Android SDK, NDK and CMake.
     2.  Windows: `gradlew.bat :app:assembleGitHubProdDebug`
 4.  The generated APK can be found at `app/gitHubProd/debug`
 
+For permanent GitHub Actions release signing, follow the one-time setup in [docs/RELEASE_SIGNING.md](./docs/RELEASE_SIGNING.md).
+
 If you want to create a release build, you will need to modify your `local.properties` file to include the following fields:  
 *  `MELONDS_KEYSTORE=<path_to_your_keystore>`
 *  `MELONDS_KEYSTORE_PASSWORD=<keystore_password>`
