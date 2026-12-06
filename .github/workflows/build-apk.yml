@@ -31,20 +31,39 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Create temporary CI signing key
+      - name: Prepare APK signing
+        id: signing
+        env:
+          MELONDS_KEYSTORE: ${{ secrets.MELONDS_KEYSTORE }}
+          MELONDS_KEYSTORE_PASSWORD: ${{ secrets.MELONDS_KEYSTORE_PASSWORD }}
         run: |
-          keytool -genkeypair -v \
-            -keystore "$RUNNER_TEMP/melonds-ci.keystore" \
-            -storepass "${{ secrets.CI_KEYSTORE_PASSWORD || 'temporary-ci-password' }}" \
-            -keypass "${{ secrets.CI_KEYSTORE_PASSWORD || 'temporary-ci-password' }}" \
-            -alias melonds-ci \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=melonDS CI,O=Build,C=US"
+          set -euo pipefail
+          KEYSTORE_PATH="$RUNNER_TEMP/melonds-release.keystore"
+
+          if [ -n "$MELONDS_KEYSTORE" ] && [ -n "$MELONDS_KEYSTORE_PASSWORD" ]; then
+            echo "$MELONDS_KEYSTORE" | base64 --decode > "$KEYSTORE_PATH"
+            STORE_PASSWORD="$MELONDS_KEYSTORE_PASSWORD"
+            keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias melonds >/dev/null
+            echo "stable_signing=true" >> "$GITHUB_OUTPUT"
+            echo "Using persistent release signing key."
+          else
+            STORE_PASSWORD="$(openssl rand -hex 24)"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -storepass "$STORE_PASSWORD" \
+              -keypass "$STORE_PASSWORD" \
+              -alias melonds \
+              -keyalg RSA -keysize 3072 -validity 10000 \
+              -dname "CN=melonDS Android CI"
+            echo "stable_signing=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No persistent signing secrets found. The APK is for testing only; release publishing is disabled."
+          fi
+
           {
-            echo "MELONDS_KEYSTORE=$RUNNER_TEMP/melonds-ci.keystore"
-            echo "MELONDS_KEYSTORE_PASSWORD=${{ secrets.CI_KEYSTORE_PASSWORD || 'temporary-ci-password' }}"
-            echo "MELONDS_KEY_ALIAS=melonds-ci"
-            echo "MELONDS_KEY_PASSWORD=${{ secrets.CI_KEYSTORE_PASSWORD || 'temporary-ci-password' }}"
+            echo "MELONDS_KEYSTORE=$KEYSTORE_PATH"
+            echo "MELONDS_KEYSTORE_PASSWORD=$STORE_PASSWORD"
+            echo "MELONDS_KEY_ALIAS=melonds"
+            echo "MELONDS_KEY_PASSWORD=$STORE_PASSWORD"
           } > local.properties
 
       - name: Build optimized release APK
@@ -61,7 +80,7 @@ jobs:
           retention-days: 30
 
       - name: Publish APK to GitHub Releases
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.signing.outputs.stable_signing == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: beta-${{ github.run_number }}
@@ -69,7 +88,7 @@ jobs:
           body: |
             Optimized Android release build of melonDS Joystick Mod.
 
-            This is a prerelease build generated automatically from the master branch.
+            This release is signed with the project's persistent Android signing key.
           prerelease: true
           make_latest: false
           files: app/build/outputs/apk/gitHubNightly/release/*.apk
