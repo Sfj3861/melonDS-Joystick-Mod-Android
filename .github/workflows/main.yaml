@@ -50,11 +50,22 @@ jobs:
           git config user.name "${GITHUB_ACTOR}"
           git config user.email "${GITHUB_ACTOR}@users.noreply.github.com"
           sed -i -e 's/\(versionName = "\)\(.*\)\("\)/\1\2 ('"$COMMIT"')\3/g' buildSrc/src/main/kotlin/AppConfig.kt
-          echo "$MELONDS_KEYSTORE" | base64 -d > ${{runner.workspace}}/keystore.jks
-          echo "MELONDS_KEYSTORE=${{runner.workspace}}/keystore.jks" >> local.properties
-          echo "MELONDS_KEYSTORE_PASSWORD=$MELONDS_KEYSTORE_PASSWORD" >> local.properties
-          echo "MELONDS_KEY_ALIAS=melonds" >> local.properties
-          echo "MELONDS_KEY_PASSWORD=$MELONDS_KEYSTORE_PASSWORD" >> local.properties
+          KEYSTORE_PATH="${{runner.workspace}}/keystore.jks"
+          if [ -n "$MELONDS_KEYSTORE" ] && [ -n "$MELONDS_KEYSTORE_PASSWORD" ]; then
+            echo "$MELONDS_KEYSTORE" | base64 -d > "$KEYSTORE_PATH"
+            STORE_PASSWORD="$MELONDS_KEYSTORE_PASSWORD"
+            keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias melonds >/dev/null
+          else
+            echo "No signing secrets configured; generating a temporary nightly signing key."
+            STORE_PASSWORD="$(openssl rand -hex 16)"
+            keytool -genkeypair -v -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -keypass "$STORE_PASSWORD" -alias melonds -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=melonDS Nightly"
+          fi
+          {
+            echo "MELONDS_KEYSTORE=$KEYSTORE_PATH"
+            echo "MELONDS_KEYSTORE_PASSWORD=$STORE_PASSWORD"
+            echo "MELONDS_KEY_ALIAS=melonds"
+            echo "MELONDS_KEY_PASSWORD=$STORE_PASSWORD"
+          } >> local.properties
           chmod +x ./gradlew
           ./gradlew :app:assembleGitHubNightlyRelease
           git tag -m "Nightly Release" -f -a nightly-release
