@@ -40,7 +40,7 @@ jobs:
           set -euo pipefail
           KEYSTORE_PATH="$RUNNER_TEMP/melonds-release.keystore"
 
-          if [ -n "$MELONDS_KEYSTORE" ] && [ -n "$MELONDS_KEYSTORE_PASSWORD" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/master" ] && [ -n "$MELONDS_KEYSTORE" ] && [ -n "$MELONDS_KEYSTORE_PASSWORD" ]; then
             echo "$MELONDS_KEYSTORE" | base64 --decode > "$KEYSTORE_PATH"
             STORE_PASSWORD="$MELONDS_KEYSTORE_PASSWORD"
             keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias melonds >/dev/null
