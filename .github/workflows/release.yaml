@@ -50,8 +50,13 @@ jobs:
       - name: Get Tag and Version
         id: release_params
         run: |
-          echo TAG=${GITHUB_REF/refs\/tags\//} >> $GITHUB_OUTPUT
-          echo VERSION=$(grep -oP 'versionName = "\K(.*?)(?=")' buildSrc/src/main/kotlin/AppConfig.kt) >> $GITHUB_OUTPUT
+          TAG="${GITHUB_REF#refs/tags/}"
+          if [[ ! "$TAG" =~ ^(alpha-|beta-)?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tags must use alpha-X.Y.Z, beta-X.Y.Z, or X.Y.Z."
+            exit 1
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_OUTPUT"
+          echo "VERSION=$(grep -oP 'versionName = "\K(.*?)(?=")' buildSrc/src/main/kotlin/AppConfig.kt)" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
         id: create_release
