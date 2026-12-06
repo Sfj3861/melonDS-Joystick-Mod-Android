@@ -66,10 +66,27 @@ class LayoutEditorView(context: Context, attrs: AttributeSet?) : LayoutView(cont
 
     fun addLayoutComponent(component: LayoutComponent) {
         val componentBuilder = viewBuilderFactory.getLayoutComponentViewBuilder(component)
-        val componentHeight = defaultComponentWidth / componentBuilder.getAspectRatio()
-        val componentView = addPositionedLayoutComponent(PositionedLayoutComponent(Rect(0, 0, defaultComponentWidth, componentHeight.toInt()), component))
+        val availableWidth = width.takeIf { it > 0 } ?: defaultComponentWidth
+        val availableHeight = height.takeIf { it > 0 } ?: defaultComponentWidth
+        val aspectRatio = componentBuilder.getAspectRatio().takeIf { it > 0f } ?: 1f
+
+        var componentWidth = min(defaultComponentWidth, availableWidth)
+        var componentHeight = (componentWidth / aspectRatio).roundToInt().coerceAtLeast(1)
+        if (componentHeight > availableHeight) {
+            componentHeight = availableHeight
+            componentWidth = (componentHeight * aspectRatio).roundToInt().coerceAtLeast(1)
+        }
+
+        // New controls start in the middle of the visible editor instead of
+        // stacking at (0, 0), and are selected immediately for quick placement.
+        val left = ((availableWidth - componentWidth) / 2).coerceAtLeast(0)
+        val top = ((availableHeight - componentHeight) / 2).coerceAtLeast(0)
+        val componentView = addPositionedLayoutComponent(
+            PositionedLayoutComponent(Rect(left, top, componentWidth, componentHeight), component)
+        )
         views[component] = componentView
         modifiedByUser = true
+        selectView(componentView)
     }
 
     fun isModifiedByUser(): Boolean {
