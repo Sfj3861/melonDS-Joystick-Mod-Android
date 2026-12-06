@@ -338,10 +338,6 @@
     <string name="top_screen">Top Screen</string>
     <string name="bottom_screen">Bottom Screen</string>
     <string name="custom_layout">Custom layout</string>
-    <string name="input_a">A</string>
-    <string name="input_b">B</string>
-    <string name="input_x">X</string>
-    <string name="input_y">Y</string>
     <string name="input_left">Left</string>
     <string name="input_right">Right</string>
     <string name="input_up">Up</string>
@@ -364,6 +360,10 @@
     <string name="virtual_joystick">Use virtual joystick</string>
     <string name="virtual_joystick_summary">Use a minimal semidynamic joystick instead of the classic D-pad. Both controls send digital directions.</string>
     <string name="input_abxy_buttons">ABXY Buttons</string>
+    <string name="input_a">A button</string>
+    <string name="input_b">B button</string>
+    <string name="input_x">X button</string>
+    <string name="input_y">Y button</string>
     <string name="input_swap_screens">Swap Screens</string>
     <string name="input_quick_save">Quick Save</string>
     <string name="input_quick_load">Quick Load</string>

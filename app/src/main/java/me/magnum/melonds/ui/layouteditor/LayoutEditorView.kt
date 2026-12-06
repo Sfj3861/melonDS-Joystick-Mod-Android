@@ -37,6 +37,7 @@ class LayoutEditorView(context: Context, attrs: AttributeSet?) : LayoutView(cont
     private var otherClickListener: OnClickListener? = null
     private val defaultComponentWidth by lazy { context.dpToPixels(100f).toInt() }
     private val minComponentSize by lazy { context.dpToPixels(30f).toInt() }
+    private val dragStartThreshold by lazy { context.dpToPixels(8f) }
     private var selectedView: LayoutComponentView? = null
     private var selectedViewAnchor = Anchor.TOP_LEFT
     private var modifiedByUser = false
@@ -66,10 +67,33 @@ class LayoutEditorView(context: Context, attrs: AttributeSet?) : LayoutView(cont
 
     fun addLayoutComponent(component: LayoutComponent) {
         val componentBuilder = viewBuilderFactory.getLayoutComponentViewBuilder(component)
-        val componentHeight = defaultComponentWidth / componentBuilder.getAspectRatio()
-        val componentView = addPositionedLayoutComponent(PositionedLayoutComponent(Rect(0, 0, defaultComponentWidth, componentHeight.toInt()), component))
+        val availableWidth = width.takeIf { it > 0 } ?: defaultComponentWidth
+        val availableHeight = height.takeIf { it > 0 } ?: defaultComponentWidth
+        val aspectRatio = componentBuilder.getAspectRatio().takeIf { it > 0f } ?: 1f
+
+        var componentWidth = min(defaultComponentWidth, availableWidth)
+        var componentHeight = (componentWidth / aspectRatio).roundToInt().coerceAtLeast(1)
+        if (componentHeight > availableHeight) {
+            componentHeight = availableHeight
+            componentWidth = (componentHeight * aspectRatio).roundToInt().coerceAtLeast(1)
+        }
+
+        // New controls start in the middle of the visible editor instead of
+        // stacking at (0, 0), and are selected immediately for quick placement.
+        val left = ((availableWidth - componentWidth) / 2).coerceAtLeast(0)
+        val top = ((availableHeight - componentHeight) / 2).coerceAtLeast(0)
+        val componentView = addPositionedLayoutComponent(
+            PositionedLayoutComponent(Rect(left, top, componentWidth, componentHeight), component)
+        )
         views[component] = componentView
         modifiedByUser = true
+        // Wait until Android has measured the new child; selection uses its
+        // measured dimensions to initialize the resize controls correctly.
+        componentView.view.post {
+            if (views[component] === componentView) {
+                selectView(componentView)
+            }
+        }
     }
 
     fun isModifiedByUser(): Boolean {
@@ -133,7 +157,7 @@ class LayoutEditorView(context: Context, attrs: AttributeSet?) : LayoutView(cont
                     MotionEvent.ACTION_MOVE -> {
                         if (!dragging) {
                             val distance = sqrt((motionEvent.x - downOffsetX).pow(2f) + (motionEvent.y - downOffsetY).pow(2f))
-                            if (distance >= 25) {
+                            if (distance >= dragStartThreshold) {
                                 dragging = true
                             }
                         } else {

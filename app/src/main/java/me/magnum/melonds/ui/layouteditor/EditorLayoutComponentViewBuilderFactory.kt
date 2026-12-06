@@ -15,6 +15,10 @@ class EditorLayoutComponentViewBuilderFactory : LayoutComponentViewBuilderFactor
                 LayoutComponent.BOTTOM_SCREEN -> BottomScreenLayoutComponentViewBuilder()
                 LayoutComponent.DPAD -> EditorBackgroundLayoutComponentViewBuilder(DpadLayoutComponentViewBuilder())
                 LayoutComponent.BUTTONS -> EditorBackgroundLayoutComponentViewBuilder(ButtonsLayoutComponentViewBuilder())
+                LayoutComponent.BUTTON_A,
+                LayoutComponent.BUTTON_B,
+                LayoutComponent.BUTTON_X,
+                LayoutComponent.BUTTON_Y -> EditorBackgroundLayoutComponentViewBuilder(ActionButtonLayoutComponentViewBuilder(layoutComponent))
                 else -> EditorBackgroundLayoutComponentViewBuilder(SingleButtonLayoutComponentViewBuilder(layoutComponent))
             }
 
