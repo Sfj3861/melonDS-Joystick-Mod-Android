@@ -43,18 +43,8 @@ data class Version(val type: ReleaseType, val major: Int, val minor: Int, val pa
          * Ensures that the given list of version parts contains the minimum size (3). If the list has less than 3 items, 0s are added until there are 3 parts.
          */
         private fun ensureMinimumVersionParts(parts: List<Int>): List<Int> {
-            return if (parts.size == 3) {
-                parts
-            } else {
-                val remaining = 3 - parts.size
-                val newList = mutableListOf<Int>()
-                newList.addAll(parts)
-                for (i in 0..remaining) {
-                    newList.add(0)
-                }
-
-                newList
-            }
+            val normalizedParts = parts.take(3)
+            return normalizedParts + List(3 - normalizedParts.size) { 0 }
         }
     }
 
