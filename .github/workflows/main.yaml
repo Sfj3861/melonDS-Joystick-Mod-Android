@@ -1,32 +1,22 @@
-# This is a basic workflow to help you get started with Actions
-
+# Build and publish melonDS Android nightly builds.
 name: melonDS Android Nightly Build
 
-# Keep only the newest build for each branch when several commits arrive quickly.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Controls when the action will run.
 on:
-  # Triggers the workflow on push to any branch
   push:
     branches: [ '**' ]
-
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+permissions:
+  contents: write
+
 jobs:
-  # This workflow contains a single job called "build"
   build:
-    # The type of runner that the job will run on
     runs-on: ubuntu-latest
-
-    # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
-
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
       - uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -41,38 +31,48 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Build melonDS Android
+        id: build
         env:
           MELONDS_KEYSTORE: ${{ secrets.MELONDS_KEYSTORE }}
           MELONDS_KEYSTORE_PASSWORD: ${{ secrets.MELONDS_KEYSTORE_PASSWORD }}
-          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: |
+          set -euo pipefail
           COMMIT=$(git rev-parse --short HEAD)
           git config user.name "${GITHUB_ACTOR}"
           git config user.email "${GITHUB_ACTOR}@users.noreply.github.com"
-          sed -i -e 's/\(versionName = "\)\(.*\)\("\)/\1\2 ('"$COMMIT"')\3/g' buildSrc/src/main/kotlin/AppConfig.kt
-          KEYSTORE_PATH="${{runner.workspace}}/keystore.jks"
+          sed -i -e 's/\\(versionName = "\\)\\(.*\\)("\\)/\\1\\2 ('"$COMMIT"')\\3/g' buildSrc/src/main/kotlin/AppConfig.kt
+          KEYSTORE_PATH="${RUNNER_TEMP}/keystore.jks"
+
           if [ -n "$MELONDS_KEYSTORE" ] && [ -n "$MELONDS_KEYSTORE_PASSWORD" ]; then
-            echo "$MELONDS_KEYSTORE" | base64 -d > "$KEYSTORE_PATH"
+            echo "$MELONDS_KEYSTORE" | base64 --decode > "$KEYSTORE_PATH"
             STORE_PASSWORD="$MELONDS_KEYSTORE_PASSWORD"
             keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias melonds >/dev/null
+            echo "stable_signing=true" >> "$GITHUB_OUTPUT"
+            echo "Using the repository's persistent release signing key."
           else
-            echo "No signing secrets configured; generating a temporary nightly signing key."
-            STORE_PASSWORD="$(openssl rand -hex 16)"
-            keytool -genkeypair -v -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -keypass "$STORE_PASSWORD" -alias melonds -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=melonDS Nightly"
+            STORE_PASSWORD="$(openssl rand -hex 24)"
+            keytool -genkeypair -v -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -keypass "$STORE_PASSWORD" -alias melonds -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=melonDS Android"
+            echo "stable_signing=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No persistent signing secrets found. This APK is a temporary test build and will not be published as an update."
           fi
+
           {
             echo "MELONDS_KEYSTORE=$KEYSTORE_PATH"
             echo "MELONDS_KEYSTORE_PASSWORD=$STORE_PASSWORD"
             echo "MELONDS_KEY_ALIAS=melonds"
             echo "MELONDS_KEY_PASSWORD=$STORE_PASSWORD"
           } >> local.properties
+
           chmod +x ./gradlew
           ./gradlew :app:assembleGitHubNightlyRelease
-          git tag -m "Nightly Release" -f -a nightly-release
-          git push -f origin refs/tags/nightly-release
+
+          if [ "${GITHUB_REF}" = "refs/heads/master" ] && [ "${{ steps.build.outputs.stable_signing }}" = "true" ]; then
+            git tag -m "Nightly Release" -f -a nightly-release
+            git push -f origin refs/tags/nightly-release
+          fi
 
       - name: Update GitHub Nightly Release
-        id: update_release
+        if: github.ref == 'refs/heads/master' && steps.build.outputs.stable_signing == 'true'
         uses: ncipollo/release-action@v1
         with:
           allowUpdates: true
@@ -80,12 +80,14 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           tag: nightly-release
           name: 'Nightly Build'
-          body: 'The currently Nightly Build. Whenever new changes are pushed, you can find the latest build here. You can keep this installation alongside your main one.'
+          body: 'Latest stable-signed nightly build of melonDS Joystick Mod Android.'
           artifacts: app/build/outputs/apk/gitHubNightly/release/app-gitHub-nightly-release.apk
           artifactContentType: application/vnd.android.package-archive
 
-      - name: Upload Artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: melonDS-android
           path: app/build/outputs/apk/gitHubNightly/release/app-gitHub-nightly-release.apk
+          if-no-files-found: error
+          retention-days: 30
