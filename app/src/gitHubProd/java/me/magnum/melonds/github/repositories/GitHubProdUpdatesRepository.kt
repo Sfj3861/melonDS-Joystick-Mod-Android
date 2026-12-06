@@ -13,7 +13,6 @@ import me.magnum.melonds.github.GitHubApi
 import me.magnum.melonds.github.PREF_KEY_GITHUB_CHECK_FOR_UPDATES
 import me.magnum.melonds.github.dtos.ReleaseDto
 import me.magnum.melonds.utils.PackageManagerCompat
-import me.magnum.melonds.utils.enumValueOfIgnoreCase
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 import kotlin.time.Instant
@@ -113,29 +112,8 @@ class GitHubProdUpdatesRepository(private val context: Context, private val api:
     }
 
     private fun getCurrentAppVersion(versionString: String): Version {
-        val parts = versionString.split(' ')
-        return if (parts.size == 1) {
-            val intParts = parts[0].split('.').map { it.toInt() }.ensureMinimumSize(3, 0)
-            Version(Version.ReleaseType.FINAL, intParts[0], intParts[1], intParts[2])
-        } else {
-            val versionType = enumValueOfIgnoreCase<Version.ReleaseType>(parts[0])
-            val intParts = parts[1].split('.').map { it.toInt() }.ensureMinimumSize(3, 0)
-            Version(versionType, intParts[0], intParts[1], intParts[2])
-        }
-    }
-
-    private fun <T> List<T>.ensureMinimumSize(size: Int, filler: T): List<T> {
-        return if (this.size >= size) {
-            this
-        } else {
-            val remaining = size - this.size
-            val newList = mutableListOf<T>()
-            newList.addAll(this)
-            for (i in 0..remaining) {
-                newList.add(filler)
-            }
-
-            newList
-        }
-    }
-}
+        // Product flavours append labels such as "GH" to versionName.
+        // Parse only the semantic version token so those labels cannot break updates.
+        val versionToken = versionString.trim().substringBefore(' ')
+        return Version.fromString(versionToken)
+    }}
