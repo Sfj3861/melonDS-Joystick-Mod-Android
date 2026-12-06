@@ -1,7 +1,9 @@
-# melonDS Android port
-Android port of [melonDS](https://melonds.kuribo64.net/), a DS and DSi emulator.
+# melonDS Joystick Mod Android
+Android port of [melonDS](https://melonds.kuribo64.net/), a DS and DSi emulator, with additional touch-control and usability improvements.
 
-[<img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="80">](https://play.google.com/store/apps/details?id=me.magnum.melonds&pcampaignid=pcampaignidMKT-Other-global-all-co-prtnr-py-PartBadge-Mar2515-1)[<img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="80">](https://github.com/rafaelvcaetano/melonDS-android/releases/latest)
+This fork focuses on a responsive semidynamic virtual joystick, individually placeable A/B/X/Y buttons, and a more flexible on-screen layout editor while preserving compatibility with existing layouts.
+
+[<img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="80">](https://play.google.com/store/apps/details?id=me.magnum.melonds&pcampaignid=pcampaignidMKT-Other-global-all-co-prtnr-py-PartBadge-Mar2515-1)[<img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="80">](https://github.com/Sfj3861/melonDS-Joystick-Mod-Android/releases/latest)
 
 |Rom List|Dark Theme|Pocket Physics|Layout Editor|
 |---|---|---|---|
@@ -38,7 +40,7 @@ option "Save next to ROM file" is enabled in the settings or the save file direc
 
 # Nightly Builds
 
-To have access to the latest changes, you can install nightly builds that you can find [here](https://github.com/rafaelvcaetano/melonDS-android/releases/tag/nightly-release).
+To have access to the latest changes, you can install nightly builds that you can find [here](https://github.com/Sfj3861/melonDS-Joystick-Mod-Android/releases/tag/nightly-release).
 
 Be aware that these builds can contain more bugs than usual and you may need to clear your app data to get it to work properly after updates.
 
@@ -48,7 +50,7 @@ To build the project you will need Android SDK, NDK and CMake.
 ## Build steps:
 1.  Clone the project, including submodules with:
     
-    `git clone --recurse-submodules https://github.com/rafaelvcaetano/melonDS-android.git`
+    `git clone --recurse-submodules https://github.com/Sfj3861/melonDS-Joystick-Mod-Android.git`
 2.  Install the Android SDK, NDK and CMake
 3.  Build with:
     1.  Unix: `./gradlew :app:assembleGitHubProdDebug`
