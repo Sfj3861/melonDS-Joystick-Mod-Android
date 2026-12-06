@@ -9,5 +9,6 @@ data class ReleaseDto(
     @SerialName("name") val name: String,
     @SerialName("body") val body: String,
     @SerialName("created_at") val createdAt: String,
+    @SerialName("updated_at") val updatedAt: String,
     @SerialName("assets") val assets: List<AssetDto>
 )
