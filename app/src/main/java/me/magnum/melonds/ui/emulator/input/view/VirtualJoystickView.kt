@@ -69,6 +69,10 @@ class VirtualJoystickView @JvmOverloads constructor(
     private var baseY = 0f
     private var knobX = 0f
     private var knobY = 0f
+    // Preserve the finger's initial offset when the semidynamic base must be
+    // clamped near an edge of the component.
+    private var touchOffsetX = 0f
+    private var touchOffsetY = 0f
     private var baseRadius = 0f
     private var guideInnerRadius = 0f
     private var guideOuterRadius = 0f
@@ -106,6 +110,8 @@ class VirtualJoystickView @JvmOverloads constructor(
         knobY = baseY
         displacementX = 0f
         displacementY = 0f
+        touchOffsetX = 0f
+        touchOffsetY = 0f
 
         updateShaders()
     }
@@ -147,6 +153,8 @@ class VirtualJoystickView @JvmOverloads constructor(
         baseY = y.coerceIn(margin, max(margin, height - margin))
         knobX = baseX
         knobY = baseY
+        touchOffsetX = x - baseX
+        touchOffsetY = y - baseY
         displacementX = 0f
         displacementY = 0f
         updateShaders()
@@ -157,8 +165,11 @@ class VirtualJoystickView @JvmOverloads constructor(
     fun updateTouch(x: Float, y: Float) {
         if (!active) return
 
-        var dx = x - baseX
-        var dy = y - baseY
+        // Measure movement from the original finger position, not from the
+        // clamped visual base. This avoids an artificial initial deflection
+        // when the user touches close to an edge.
+        var dx = x - baseX - touchOffsetX
+        var dy = y - baseY - touchOffsetY
         val distanceSquared = dx * dx + dy * dy
         val radiusSquared = movementRadius * movementRadius
         if (distanceSquared > radiusSquared && distanceSquared > 0f) {
@@ -190,6 +201,8 @@ class VirtualJoystickView @JvmOverloads constructor(
         knobY = baseY
         displacementX = 0f
         displacementY = 0f
+        touchOffsetX = 0f
+        touchOffsetY = 0f
         updateShaders()
     }
 
