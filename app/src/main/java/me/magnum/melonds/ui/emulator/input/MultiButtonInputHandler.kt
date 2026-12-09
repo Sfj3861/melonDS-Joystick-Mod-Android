@@ -27,6 +27,7 @@ abstract class MultiButtonInputHandler(
     private val pressedInputs = mutableListOf<Input>()
     private val newPressedInputs = mutableListOf<Input>()
     private val trackedPointerIds = mutableSetOf<Int>()
+    private val pointerAssignments = mutableMapOf<Int, Input>()
     private val tempInputList = mutableListOf<Input>()
 
     override fun onTouch(v: View, event: MotionEvent): Boolean {
@@ -35,6 +36,7 @@ abstract class MultiButtonInputHandler(
         if (initializedWidth != v.width || initializedHeight != v.height) {
             releasePressedInputs(v)
             trackedPointerIds.clear()
+            pointerAssignments.clear()
             initDimensions(v.width, v.height)
         }
 
@@ -48,21 +50,40 @@ abstract class MultiButtonInputHandler(
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
-                trackedPointerIds.remove(event.getPointerId(event.actionIndex))
+                val liftedPointerId = event.getPointerId(event.actionIndex)
+                trackedPointerIds.remove(liftedPointerId)
+                pointerAssignments.remove(liftedPointerId)
             }
-            MotionEvent.ACTION_CANCEL -> trackedPointerIds.clear()
+            MotionEvent.ACTION_CANCEL -> {
+                trackedPointerIds.clear()
+                pointerAssignments.clear()
+            }
         }
 
-        // Resolve each finger to at most one button. This makes the enlarged
-        // hit areas forgiving without turning a single touch into two inputs.
+        // Resolve each finger to at most one button. Keep its current button
+        // while it remains inside a slightly larger release radius. This
+        // hysteresis prevents jitter when a finger rests near two hit areas.
         for (pointerIndex in 0 until event.pointerCount) {
-            if (event.getPointerId(pointerIndex) !in trackedPointerIds) continue
+            val pointerId = event.getPointerId(pointerIndex)
+            if (pointerId !in trackedPointerIds) continue
 
             val x = event.getX(pointerIndex)
             val y = event.getY(pointerIndex)
-            val nearestButton = findNearestButton(x, y)
-            if (nearestButton != null && nearestButton.input !in newPressedInputs) {
-                newPressedInputs.add(nearestButton.input)
+            val previousInput = pointerAssignments[pointerId]
+            val previousButton = previousInput?.let { input ->
+                buttonCircles.firstOrNull { it.input == input }
+            }
+
+            val retainedButton = previousButton?.takeIf {
+                it.isWithinReleaseRadius(x, y)
+            }
+            val selectedButton = retainedButton ?: findNearestButton(x, y)
+
+            if (selectedButton != null && selectedButton.input !in newPressedInputs) {
+                pointerAssignments[pointerId] = selectedButton.input
+                newPressedInputs.add(selectedButton.input)
+            } else {
+                pointerAssignments.remove(pointerId)
             }
         }
 
@@ -145,6 +166,12 @@ abstract class MultiButtonInputHandler(
         val radiusSquared: Float,
         val input: Input
     ) {
+        // A 15% wider release radius adds hysteresis without making initial
+        // button acquisition less precise.
+        fun isWithinReleaseRadius(pointX: Float, pointY: Float): Boolean {
+            return distanceSquaredTo(pointX, pointY) <= radiusSquared * 1.3225f
+        }
+
         fun distanceSquaredTo(pointX: Float, pointY: Float): Float {
             val dx = pointX - centerX
             val dy = pointY - centerY
