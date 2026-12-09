@@ -62,15 +62,19 @@ class JoystickInputHandler(
 
         val x = joystickView.displacementX / radius
         val y = joystickView.displacementY / radius
-        val deadzone = 0.22f
+        val distanceSquared = x * x + y * y
+        val deadzone = if (pressedMask == 0) DEADZONE_ENTER else DEADZONE_EXIT
         var nextMask = 0
 
-        if (x * x + y * y >= deadzone * deadzone) {
+        // A smaller acquisition deadzone makes short movements register sooner.
+        // The lower release threshold prevents inputs flickering when the thumb
+        // hovers close to the center.
+        if (distanceSquared >= deadzone * deadzone) {
             val absX = kotlin.math.abs(x)
             val absY = kotlin.math.abs(y)
 
-            // tan(67.5°): boundaries between straight and diagonal sectors.
-            // The remaining middle region is the 45° diagonal sector.
+            // Compare the minor axis with the major axis to select straight
+            // directions or the diagonal sector without angle calculations.
             val minorToMajor = minOf(absX, absY) / maxOf(absX, absY)
             val wasDiagonal = Integer.bitCount(pressedMask) == 2
 
@@ -134,6 +138,8 @@ class JoystickInputHandler(
         const val UP_MASK = 1 shl 1
         const val LEFT_MASK = 1 shl 2
         const val DOWN_MASK = 1 shl 3
+        const val DEADZONE_ENTER = 0.18f
+        const val DEADZONE_EXIT = 0.14f
         const val DIAGONAL_ENTER_RATIO = 0.48f
         const val DIAGONAL_EXIT_RATIO = 0.34f
     }
