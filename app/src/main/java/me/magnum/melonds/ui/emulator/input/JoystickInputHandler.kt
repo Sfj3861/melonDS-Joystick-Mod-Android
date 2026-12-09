@@ -71,13 +71,21 @@ class JoystickInputHandler(
 
             // tan(67.5°): boundaries between straight and diagonal sectors.
             // The remaining middle region is the 45° diagonal sector.
-            if (absX > absY * DIAGONAL_BOUNDARY) {
-                nextMask = if (x > 0f) RIGHT_MASK else LEFT_MASK
-            } else if (absY > absX * DIAGONAL_BOUNDARY) {
-                nextMask = if (y < 0f) UP_MASK else DOWN_MASK
-            } else {
+            val minorToMajor = minOf(absX, absY) / maxOf(absX, absY)
+            val wasDiagonal = Integer.bitCount(pressedMask) == 2
+
+            // Use a small angular hysteresis band around the 22.5° sector
+            // boundaries. A diagonal is entered at ~25.6° and retained until
+            // the thumb returns below ~18.8°, preventing rapid flicker.
+            val diagonalThreshold = if (wasDiagonal) DIAGONAL_EXIT_RATIO else DIAGONAL_ENTER_RATIO
+
+            if (minorToMajor >= diagonalThreshold) {
                 nextMask = if (x > 0f) RIGHT_MASK else LEFT_MASK
                 nextMask = nextMask or if (y < 0f) UP_MASK else DOWN_MASK
+            } else if (absX > absY) {
+                nextMask = if (x > 0f) RIGHT_MASK else LEFT_MASK
+            } else {
+                nextMask = if (y < 0f) UP_MASK else DOWN_MASK
             }
         }
 
@@ -126,6 +134,7 @@ class JoystickInputHandler(
         const val UP_MASK = 1 shl 1
         const val LEFT_MASK = 1 shl 2
         const val DOWN_MASK = 1 shl 3
-        const val DIAGONAL_BOUNDARY = 2.41421356f
+        const val DIAGONAL_ENTER_RATIO = 0.48f
+        const val DIAGONAL_EXIT_RATIO = 0.34f
     }
 }
