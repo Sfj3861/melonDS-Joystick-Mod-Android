@@ -6,13 +6,14 @@ import me.magnum.melonds.common.vibration.TouchVibrator
 import me.magnum.melonds.domain.model.Input
 import me.magnum.melonds.ui.emulator.input.view.RadialButtonsView
 import kotlin.math.min
-import kotlin.math.pow
 
 /**
  * Multi-touch handler for the radial ABXY cluster.
  *
- * Hit circles mirror the four visible button centres. Every pointer is tracked
- * independently, allowing two or more face buttons to stay pressed together.
+ * The touch targets are intentionally larger than the visible caps. Each
+ * pointer is assigned to its nearest button, avoiding accidental diagonals
+ * where enlarged hit areas overlap. Separate pointers can press separate
+ * buttons simultaneously.
  */
 abstract class MultiButtonInputHandler(
     inputListener: IInputListener,
@@ -20,7 +21,8 @@ abstract class MultiButtonInputHandler(
     touchVibrator: TouchVibrator
 ) : FeedbackInputHandler(inputListener, enableHapticFeedback, touchVibrator) {
 
-    private var areDimensionsInitialized = false
+    private var initializedWidth = 0
+    private var initializedHeight = 0
     private val buttonCircles = mutableListOf<ButtonCircle>()
     private val pressedInputs = mutableListOf<Input>()
     private val newPressedInputs = mutableListOf<Input>()
@@ -28,11 +30,13 @@ abstract class MultiButtonInputHandler(
     private val tempInputList = mutableListOf<Input>()
 
     override fun onTouch(v: View, event: MotionEvent): Boolean {
-        if (!areDimensionsInitialized && v.width > 0 && v.height > 0) {
+        if (v.width <= 0 || v.height <= 0) return true
+
+        if (initializedWidth != v.width || initializedHeight != v.height) {
+            releasePressedInputs(v)
+            trackedPointerIds.clear()
             initDimensions(v.width, v.height)
-            areDimensionsInitialized = true
         }
-        if (!areDimensionsInitialized) return true
 
         newPressedInputs.clear()
 
@@ -49,15 +53,16 @@ abstract class MultiButtonInputHandler(
             MotionEvent.ACTION_CANCEL -> trackedPointerIds.clear()
         }
 
+        // Resolve each finger to at most one button. This makes the enlarged
+        // hit areas forgiving without turning a single touch into two inputs.
         for (pointerIndex in 0 until event.pointerCount) {
             if (event.getPointerId(pointerIndex) !in trackedPointerIds) continue
 
             val x = event.getX(pointerIndex)
             val y = event.getY(pointerIndex)
-            buttonCircles.forEach { circle ->
-                if (circle.input !in newPressedInputs && circle.containsPoint(x, y)) {
-                    newPressedInputs.add(circle.input)
-                }
+            val nearestButton = findNearestButton(x, y)
+            if (nearestButton != null && nearestButton.input !in newPressedInputs) {
+                newPressedInputs.add(nearestButton.input)
             }
         }
 
@@ -85,22 +90,53 @@ abstract class MultiButtonInputHandler(
     }
 
     private fun initDimensions(viewWidth: Int, viewHeight: Int) {
+        initializedWidth = viewWidth
+        initializedHeight = viewHeight
+        buttonCircles.clear()
+
         val side = min(viewWidth, viewHeight).toFloat()
         val originX = (viewWidth - side) / 2f
         val originY = (viewHeight - side) / 2f
         val centerX = originX + side / 2f
         val centerY = originY + side / 2f
         val offset = side * 0.285f
-        val radiusSquared = (side * 0.20f).pow(2)
 
-        buttonCircles.add(ButtonCircle(centerX, centerY - offset, radiusSquared, getTopInput()))
-        buttonCircles.add(ButtonCircle(centerX - offset, centerY, radiusSquared, getLeftInput()))
-        buttonCircles.add(ButtonCircle(centerX, centerY + offset, radiusSquared, getBottomInput()))
-        buttonCircles.add(ButtonCircle(centerX + offset, centerY, radiusSquared, getRightInput()))
+        // Visible caps are 0.17 * side in radius. A 0.235 * side
+        // touch radius adds a generous 38% margin around each cap.
+        val hitRadius = side * 0.235f
+        val hitRadiusSquared = hitRadius * hitRadius
+
+        buttonCircles.add(ButtonCircle(centerX, centerY - offset, hitRadiusSquared, getTopInput()))
+        buttonCircles.add(ButtonCircle(centerX - offset, centerY, hitRadiusSquared, getLeftInput()))
+        buttonCircles.add(ButtonCircle(centerX, centerY + offset, hitRadiusSquared, getBottomInput()))
+        buttonCircles.add(ButtonCircle(centerX + offset, centerY, hitRadiusSquared, getRightInput()))
+    }
+
+    private fun findNearestButton(x: Float, y: Float): ButtonCircle? {
+        var nearest: ButtonCircle? = null
+        var nearestDistanceSquared = Float.MAX_VALUE
+
+        for (circle in buttonCircles) {
+            val distanceSquared = circle.distanceSquaredTo(x, y)
+            if (distanceSquared <= circle.radiusSquared && distanceSquared < nearestDistanceSquared) {
+                nearest = circle
+                nearestDistanceSquared = distanceSquared
+            }
+        }
+        return nearest
     }
 
     private fun isWithinViewBounds(view: View, x: Float, y: Float): Boolean {
         return x >= 0f && x < view.width && y >= 0f && y < view.height
+    }
+
+    private fun releasePressedInputs(view: View) {
+        if (pressedInputs.isEmpty()) return
+        pressedInputs.forEach { inputListener.onKeyReleased(it) }
+        pressedInputs.clear()
+        newPressedInputs.clear()
+        (view as? RadialButtonsView)?.setPressedInputs(emptyList())
+        performHapticFeedback(view, HapticFeedbackType.KEY_RELEASE)
     }
 
     private data class ButtonCircle(
@@ -109,8 +145,10 @@ abstract class MultiButtonInputHandler(
         val radiusSquared: Float,
         val input: Input
     ) {
-        fun containsPoint(pointX: Float, pointY: Float): Boolean {
-            return (pointX - centerX).pow(2) + (pointY - centerY).pow(2) <= radiusSquared
+        fun distanceSquaredTo(pointX: Float, pointY: Float): Float {
+            val dx = pointX - centerX
+            val dy = pointY - centerY
+            return dx * dx + dy * dy
         }
     }
 
