@@ -60,30 +60,43 @@ abstract class MultiButtonInputHandler(
             }
         }
 
-        // Resolve each finger to at most one button. Keep its current button
-        // while it remains inside a slightly larger release radius. This
-        // hysteresis prevents jitter when a finger rests near two hit areas.
+        // First preserve every finger's existing assignment. This is a
+        // separate pass so an earlier pointer in MotionEvent order cannot
+        // steal a button that belongs to a later pointer.
         for (pointerIndex in 0 until event.pointerCount) {
             val pointerId = event.getPointerId(pointerIndex)
             if (pointerId !in trackedPointerIds) continue
 
-            val x = event.getX(pointerIndex)
-            val y = event.getY(pointerIndex)
-            val previousInput = pointerAssignments[pointerId]
-            val previousButton = previousInput?.let { input ->
-                buttonCircles.firstOrNull { it.input == input }
-            }
-
+            val previousInput = pointerAssignments[pointerId] ?: continue
+            val previousButton = buttonCircles.firstOrNull { it.input == previousInput }
             val retainedButton = previousButton?.takeIf {
-                it.isWithinReleaseRadius(x, y)
+                it.isWithinReleaseRadius(event.getX(pointerIndex), event.getY(pointerIndex))
             }
-            val selectedButton = retainedButton ?: findNearestButton(x, y)
 
-            if (selectedButton != null && selectedButton.input !in newPressedInputs) {
-                pointerAssignments[pointerId] = selectedButton.input
-                newPressedInputs.add(selectedButton.input)
+            if (retainedButton != null && retainedButton.input !in newPressedInputs) {
+                newPressedInputs.add(retainedButton.input)
             } else {
                 pointerAssignments.remove(pointerId)
+            }
+        }
+
+        // Only fingers without a retained assignment may acquire a free
+        // button. Existing owners always have priority, even when hit areas
+        // overlap or Android changes pointer ordering.
+        for (pointerIndex in 0 until event.pointerCount) {
+            val pointerId = event.getPointerId(pointerIndex)
+            if (pointerId !in trackedPointerIds || pointerAssignments.containsKey(pointerId)) {
+                continue
+            }
+
+            val selectedButton = findNearestAvailableButton(
+                event.getX(pointerIndex),
+                event.getY(pointerIndex)
+            )
+
+            if (selectedButton != null) {
+                pointerAssignments[pointerId] = selectedButton.input
+                newPressedInputs.add(selectedButton.input)
             }
         }
 
@@ -133,11 +146,13 @@ abstract class MultiButtonInputHandler(
         buttonCircles.add(ButtonCircle(centerX + offset, centerY, hitRadiusSquared, getRightInput()))
     }
 
-    private fun findNearestButton(x: Float, y: Float): ButtonCircle? {
+    private fun findNearestAvailableButton(x: Float, y: Float): ButtonCircle? {
         var nearest: ButtonCircle? = null
         var nearestDistanceSquared = Float.MAX_VALUE
 
         for (circle in buttonCircles) {
+            if (circle.input in newPressedInputs) continue
+
             val distanceSquared = circle.distanceSquaredTo(x, y)
             if (distanceSquared <= circle.radiusSquared && distanceSquared < nearestDistanceSquared) {
                 nearest = circle
