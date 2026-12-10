@@ -7,6 +7,9 @@ on:
       - '*'
       - '!nightly-release'
 
+permissions:
+  contents: write
+
 jobs:
   github-release:
     runs-on: ubuntu-latest
@@ -30,8 +33,14 @@ jobs:
           MELONDS_KEYSTORE_PASSWORD: ${{ secrets.MELONDS_KEYSTORE_PASSWORD }}
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
         run: |
-          echo "$MELONDS_KEYSTORE" | base64 -d > ${{runner.workspace}}/keystore.jks
-          echo "MELONDS_KEYSTORE=${{runner.workspace}}/keystore.jks" >> local.properties
+          set -euo pipefail
+          if [ -z "$MELONDS_KEYSTORE" ] || [ -z "$MELONDS_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Configure the persistent MELONDS_KEYSTORE and MELONDS_KEYSTORE_PASSWORD repository secrets before publishing a release."
+            exit 1
+          fi
+          echo "$MELONDS_KEYSTORE" | base64 --decode > "${RUNNER_TEMP}/keystore.jks"
+          keytool -list -keystore "${RUNNER_TEMP}/keystore.jks" -storepass "$MELONDS_KEYSTORE_PASSWORD" -alias melonds >/dev/null
+          echo "MELONDS_KEYSTORE=${RUNNER_TEMP}/keystore.jks" >> local.properties
           echo "MELONDS_KEYSTORE_PASSWORD=$MELONDS_KEYSTORE_PASSWORD" >> local.properties
           echo "MELONDS_KEY_ALIAS=melonds" >> local.properties
           echo "MELONDS_KEY_PASSWORD=$MELONDS_KEYSTORE_PASSWORD" >> local.properties
@@ -41,8 +50,13 @@ jobs:
       - name: Get Tag and Version
         id: release_params
         run: |
-          echo TAG=${GITHUB_REF/refs\/tags\//} >> $GITHUB_OUTPUT
-          echo VERSION=$(grep -oP 'versionName = "\K(.*?)(?=")' buildSrc/src/main/kotlin/AppConfig.kt) >> $GITHUB_OUTPUT
+          TAG="${GITHUB_REF#refs/tags/}"
+          if [[ ! "$TAG" =~ ^(alpha-|beta-)?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tags must use alpha-X.Y.Z, beta-X.Y.Z, or X.Y.Z."
+            exit 1
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_OUTPUT"
+          echo "VERSION=$(grep -oP 'versionName = "\K(.*?)(?=")' buildSrc/src/main/kotlin/AppConfig.kt)" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
         id: create_release
@@ -65,6 +79,7 @@ jobs:
             app/build/outputs/native-debug-symbols/gitHubProdRelease/native-debug-symbols.zip
 
   playstore-release:
+    if: github.repository == 'rafaelvcaetano/melonDS-android'
     runs-on: ubuntu-latest
 
     steps:

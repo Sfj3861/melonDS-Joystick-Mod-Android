@@ -100,6 +100,13 @@ class VersionTest {
     }
 
     @Test
+    fun testShortVersionFromStringPadsMissingParts() {
+        val version = Version.fromString("1.2")
+
+        assertEquals(Version(Version.ReleaseType.FINAL, 1, 2, 0), version)
+    }
+
+    @Test
     fun testNightlyFromString() {
         val version = Version.fromString("nightly-release")
 

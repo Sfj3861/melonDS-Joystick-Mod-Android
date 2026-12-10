@@ -17,6 +17,10 @@ class RuntimeLayoutComponentViewBuilderFactory : LayoutComponentViewBuilderFacto
                 LayoutComponent.BOTTOM_SCREEN -> RuntimeScreenLayoutComponentViewBuilder()
                 LayoutComponent.DPAD -> VirtualJoystickLayoutComponentViewBuilder()
                 LayoutComponent.BUTTONS -> ButtonsLayoutComponentViewBuilder()
+                LayoutComponent.BUTTON_A,
+                LayoutComponent.BUTTON_B,
+                LayoutComponent.BUTTON_X,
+                LayoutComponent.BUTTON_Y -> ActionButtonLayoutComponentViewBuilder(layoutComponent)
                 LayoutComponent.BUTTON_FAST_FORWARD_TOGGLE,
                 LayoutComponent.BUTTON_MICROPHONE_TOGGLE,
                 LayoutComponent.BUTTON_TOGGLE_SOFT_INPUT -> ToggleableSingleButtonLayoutComponentViewBuilder(layoutComponent)

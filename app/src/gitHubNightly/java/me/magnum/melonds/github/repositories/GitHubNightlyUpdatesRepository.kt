@@ -40,7 +40,7 @@ class GitHubNightlyUpdatesRepository(private val api: GitHubApi, private val pre
                         Version.fromString(release.tagName),
                         release.body,
                         apkBinary.size,
-                        Instant.parse(release.createdAt),
+                        Instant.parse(release.updatedAt),
                     )
                 } else {
                     null
@@ -93,7 +93,7 @@ class GitHubNightlyUpdatesRepository(private val api: GitHubApi, private val pre
             // If there is no last release date, then it's the first time the user is running the app and checking for updates. Ignore this release since we can't check if
             // it's actually different from the one the user has installed, and save the release date in the preferences so that we can have a future reference
 
-            val releaseDate = Instant.parse(releaseDto.createdAt)
+            val releaseDate = Instant.parse(releaseDto.updatedAt)
             preferences.edit {
                 putLong(KEY_LAST_RELEASE_DATE, releaseDate.toEpochMilliseconds())
             }

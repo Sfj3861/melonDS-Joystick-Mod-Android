@@ -102,6 +102,10 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
                 }
             )
             getLayoutComponentView(LayoutComponent.BUTTONS)?.view?.setOnTouchListener(ButtonsInputHandler(it, enableHapticFeedback, touchVibrator))
+            getLayoutComponentView(LayoutComponent.BUTTON_A)?.view?.setOnTouchListener(SingleButtonInputHandler(it, Input.A, enableHapticFeedback, touchVibrator))
+            getLayoutComponentView(LayoutComponent.BUTTON_B)?.view?.setOnTouchListener(SingleButtonInputHandler(it, Input.B, enableHapticFeedback, touchVibrator))
+            getLayoutComponentView(LayoutComponent.BUTTON_X)?.view?.setOnTouchListener(SingleButtonInputHandler(it, Input.X, enableHapticFeedback, touchVibrator))
+            getLayoutComponentView(LayoutComponent.BUTTON_Y)?.view?.setOnTouchListener(SingleButtonInputHandler(it, Input.Y, enableHapticFeedback, touchVibrator))
             getLayoutComponentView(LayoutComponent.BUTTON_L)?.view?.setOnTouchListener(SingleButtonInputHandler(it, Input.L, enableHapticFeedback, touchVibrator))
             getLayoutComponentView(LayoutComponent.BUTTON_R)?.view?.setOnTouchListener(SingleButtonInputHandler(it, Input.R, enableHapticFeedback, touchVibrator))
             getLayoutComponentView(LayoutComponent.BUTTON_SELECT)?.view?.setOnTouchListener(SingleButtonInputHandler(it, Input.SELECT, enableHapticFeedback, touchVibrator))
@@ -123,7 +127,9 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
         getLayoutComponentViews().forEach {
             if (!it.component.isScreen()) {
                 it.view.apply {
-                    alpha = inputAlpha
+                    // Preserve per-component opacity from the layout editor while
+                    // applying the global soft-input opacity setting.
+                    alpha = it.baseAlpha * inputAlpha
                 }
             }
         }
@@ -152,6 +158,10 @@ class RuntimeLayoutView(context: Context, attrs: AttributeSet? = null) : LayoutV
                     ConnectedControllersState.NoControllers -> emptyList()
                     is ConnectedControllersState.ControllersConnected -> listOf(
                         LayoutComponent.BUTTONS,
+                        LayoutComponent.BUTTON_A,
+                        LayoutComponent.BUTTON_B,
+                        LayoutComponent.BUTTON_X,
+                        LayoutComponent.BUTTON_Y,
                         LayoutComponent.DPAD,
                         LayoutComponent.BUTTON_L,
                         LayoutComponent.BUTTON_R,

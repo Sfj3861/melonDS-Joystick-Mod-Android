@@ -29,36 +29,36 @@ class VirtualJoystickView @JvmOverloads constructor(
     private val dpadDrawable = context.getDrawable(R.drawable.keypad)
 
     private val outerGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x2876A9FA
+        color = 0x333D4B5B
         style = Paint.Style.STROKE
     }
     private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x557F8792
+        color = 0xAA202B3A.toInt()
         style = Paint.Style.FILL
     }
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xAA9AA8BA.toInt()
+        color = 0x887F8B99.toInt()
         style = Paint.Style.STROKE
     }
     private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x667F91A8
+        color = 0x557F8B99
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
     private val innerRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x557F91A8
+        color = 0x443B4653
         style = Paint.Style.STROKE
     }
     private val knobPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFE9F1FF.toInt()
+        color = 0xFF303944.toInt()
         style = Paint.Style.FILL
     }
     private val knobRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xCC243247.toInt()
+        color = 0xFF111820.toInt()
         style = Paint.Style.STROKE
     }
     private val knobHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x66FFFFFF
+        color = 0x557F8B99
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
@@ -69,6 +69,10 @@ class VirtualJoystickView @JvmOverloads constructor(
     private var baseY = 0f
     private var knobX = 0f
     private var knobY = 0f
+    // Preserve the finger's initial offset when the semidynamic base must be
+    // clamped near an edge of the component.
+    private var touchOffsetX = 0f
+    private var touchOffsetY = 0f
     private var baseRadius = 0f
     private var guideInnerRadius = 0f
     private var guideOuterRadius = 0f
@@ -106,6 +110,8 @@ class VirtualJoystickView @JvmOverloads constructor(
         knobY = baseY
         displacementX = 0f
         displacementY = 0f
+        touchOffsetX = 0f
+        touchOffsetY = 0f
 
         updateShaders()
     }
@@ -118,7 +124,7 @@ class VirtualJoystickView @JvmOverloads constructor(
             baseX - baseRadius * 0.22f,
             baseY - baseRadius * 0.28f,
             baseRadius * 1.45f,
-            intArrayOf(0x667C9CC5, 0x555C718D, 0xAA202B3A.toInt()),
+            intArrayOf(0x667C8797, 0x55434F5E, 0xAA171D25.toInt()),
             floatArrayOf(0f, 0.62f, 1f),
             Shader.TileMode.CLAMP
         )
@@ -126,7 +132,7 @@ class VirtualJoystickView @JvmOverloads constructor(
             baseX - baseRadius * 0.10f,
             baseY - baseRadius * 0.14f,
             baseRadius * 0.58f,
-            intArrayOf(0xFFFFFFFF.toInt(), 0xFFE0E9F7.toInt(), 0xFF91A4C0.toInt()),
+            intArrayOf(0xFF59616C.toInt(), 0xFF303944.toInt(), 0xFF202832.toInt()),
             floatArrayOf(0f, 0.68f, 1f),
             Shader.TileMode.CLAMP
         )
@@ -147,6 +153,8 @@ class VirtualJoystickView @JvmOverloads constructor(
         baseY = y.coerceIn(margin, max(margin, height - margin))
         knobX = baseX
         knobY = baseY
+        touchOffsetX = x - baseX
+        touchOffsetY = y - baseY
         displacementX = 0f
         displacementY = 0f
         updateShaders()
@@ -157,8 +165,11 @@ class VirtualJoystickView @JvmOverloads constructor(
     fun updateTouch(x: Float, y: Float) {
         if (!active) return
 
-        var dx = x - baseX
-        var dy = y - baseY
+        // Measure movement from the original finger position, not from the
+        // clamped visual base. This avoids an artificial initial deflection
+        // when the user touches close to an edge.
+        var dx = x - baseX - touchOffsetX
+        var dy = y - baseY - touchOffsetY
         val distanceSquared = dx * dx + dy * dy
         val radiusSquared = movementRadius * movementRadius
         if (distanceSquared > radiusSquared && distanceSquared > 0f) {
@@ -190,6 +201,8 @@ class VirtualJoystickView @JvmOverloads constructor(
         knobY = baseY
         displacementX = 0f
         displacementY = 0f
+        touchOffsetX = 0f
+        touchOffsetY = 0f
         updateShaders()
     }
 
